@@ -9,16 +9,26 @@ import { db } from '@/lib/local-db';
 import { dayKey } from '@/lib/dates';
 import { overview } from '@/lib/stats';
 import { formatFCFA } from '@/lib/format';
+import { AccessGate } from '@/components/access-gate';
+import { ThemeToggle } from '@/components/theme';
 
 // Écran provisoire : vérifie que toute la chaîne fonctionne. Le design viendra ensuite.
-export default function Carnet() {
-  const { user, loading, signOut } = useAuth();
-  const { online, pending, syncing, error } = useSync();
+export default function CarnetPage() {
+  const { user, loading } = useAuth();
   const router = useRouter();
-
   useEffect(() => {
     if (!loading && !user) router.replace('/connexion');
   }, [loading, user, router]);
+  return (
+    <AccessGate>
+      <Carnet />
+    </AccessGate>
+  );
+}
+
+function Carnet() {
+  const { user, loading, signOut } = useAuth();
+  const { online, pending, syncing, error } = useSync();
 
   const clients = useLiveQuery(
     () => (user ? db.clients.where('[collector_id+full_name]').between([user.id, ''], [user.id, '￿']).toArray() : []),
@@ -36,9 +46,12 @@ export default function Carnet() {
     <main className="mx-auto max-w-md space-y-4 p-6">
       <header className="flex items-center justify-between">
         <h1 className="text-xl font-bold text-primary">Carnet</h1>
-        <span className="text-xs text-muted-foreground">
-          {online ? (syncing ? 'Synchro…' : pending ? `${pending} en attente` : 'À jour') : 'Hors ligne'}
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground">
+            {online ? (syncing ? 'Synchro…' : pending ? `${pending} en attente` : 'À jour') : 'Hors ligne'}
+          </span>
+          <ThemeToggle />
+        </div>
       </header>
       {error && <p className="text-sm text-destructive">{error}</p>}
       <dl className="grid grid-cols-3 gap-2 text-center">

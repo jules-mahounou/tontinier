@@ -50,7 +50,9 @@ Tout cela est vérifié par `npm run test:sql` (14 tests, dont des tentatives d'
 3. Authentication → Passwords : longueur minimale **12**, et activer **« Leaked password protection »**
    (si disponible sur le plan).
 4. Authentication → Rate limits : laisser les valeurs par défaut ou les baisser.
-5. Authentication → URL Configuration : Site URL `https://tontine.momoly.site`, aucune autre URL.
+5. Authentication → URL Configuration : Site URL `https://tontine.momoly.site` ; Redirect URLs :
+   `https://tontine.momoly.site/start` et `https://tontine.momoly.site/nouveau-mot-de-passe` uniquement
+   (liens de confirmation d'e-mail et de nouveau mot de passe).
 6. Ne jamais copier la clé `service_role` dans Vercel ni dans le dépôt.
 7. Database → Backups : vérifier les sauvegardes (plan gratuit : pas de restauration à un instant
    précis — exporter régulièrement si l'activité grossit).

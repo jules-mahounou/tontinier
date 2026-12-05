@@ -1,16 +1,28 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
+import { AuthShell, Field, Notice, PasswordField, SubmitButton } from '@/components/auth-ui';
+import { takeLoginReason } from '@/components/access-gate';
 
-// Écran provisoire : le design viendra à l'étape suivante.
-export default function Connexion() {
+const REASONS = {
+  reset: 'Code PIN effacé. Reconnectez-vous, puis choisissez un nouveau code.',
+  locked: 'Trop d’erreurs de code PIN. Par sécurité, reconnectez-vous avec votre mot de passe.',
+  password: 'Mot de passe modifié. Connectez-vous avec le nouveau.',
+} as const;
+
+const noop = () => () => {};
+
+export default function ConnexionPage() {
   const { user, loading, signIn } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const reason = useSyncExternalStore(noop, takeLoginReason, () => null);
+  const info = reason ? REASONS[reason] : null;
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -23,54 +35,51 @@ export default function Connexion() {
     setBusy(true);
     setError(null);
     const r = await signIn(email, password);
-    setPassword('');
     setBusy(false);
-    if (!r.ok) setError(r.error);
+    if (r.ok) router.replace('/carnet');
+    else {
+      setPassword('');
+      setError(r.error);
+    }
   };
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-6 p-6">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo-orange.png" alt="Tontinier" className="mx-auto h-20 w-auto" />
-      <form onSubmit={submit} className="flex flex-col gap-3" autoComplete="on">
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          E-mail
-          <input
-            type="email"
-            inputMode="email"
-            autoComplete="username"
-            required
-            maxLength={254}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="rounded-lg border border-input bg-background px-3 py-3 text-base"
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-sm font-medium">
-          Mot de passe
-          <input
-            type="password"
-            autoComplete="current-password"
-            required
-            maxLength={128}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="rounded-lg border border-input bg-background px-3 py-3 text-base"
-          />
-        </label>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={busy}
-          className="rounded-lg bg-primary px-4 py-3 font-semibold text-primary-foreground disabled:opacity-60"
-        >
-          {busy ? 'Connexion…' : 'Se connecter'}
-        </button>
+    <AuthShell title="Bon retour" subtitle="Connectez-vous pour ouvrir votre carnet.">
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        {info && <Notice tone="info">{info}</Notice>}
+        <Field
+          label="Adresse e-mail"
+          type="email"
+          inputMode="email"
+          autoComplete="username"
+          placeholder="vous@exemple.com"
+          maxLength={254}
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <PasswordField
+          label="Mot de passe"
+          autoComplete="current-password"
+          maxLength={128}
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+        <div className="-mt-1 text-right">
+          <Link href="/mot-de-passe-oublie" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            Mot de passe oublié ?
+          </Link>
+        </div>
+        {error && <Notice>{error}</Notice>}
+        <SubmitButton busy={busy}>{busy ? 'Connexion…' : 'Se connecter'}</SubmitButton>
+        <p className="pt-1 text-center text-sm text-muted-foreground">
+          Pas encore de compte ?{' '}
+          <Link href="/inscription" className="link">
+            Créer un compte
+          </Link>
+        </p>
       </form>
-    </main>
+    </AuthShell>
   );
 }

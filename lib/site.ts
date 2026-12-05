@@ -1,4 +1,4 @@
-/** Infos publiques de l'app, partagées par les métadonnées et le manifest. */
+/** Infos publiques de l'app : métadonnées, manifest, sitemap, image de partage. */
 
 function resolveSiteUrl(): string {
   if (process.env.NEXT_PUBLIC_SITE_URL) return process.env.NEXT_PUBLIC_SITE_URL.replace(/\/$/, '');
@@ -8,12 +8,28 @@ function resolveSiteUrl(): string {
 
 export const SITE = {
   name: 'Tontinier',
-  title: 'Tontinier — Le carnet digital du collecteur',
+  title: 'Tontinier — Le carnet digital des collecteurs de tontine',
+  tagline: 'Le carnet digital du collecteur',
   description:
-    'Enregistrez les cotisations de vos clients, voyez qui a payé, qui est en retard et ce que vous avez encaissé. Fonctionne même sans internet.',
+    'Enregistrez les cotisations de vos clients en un geste. Tontinier vous montre qui a payé, qui est en retard et combien vous avez encaissé, même sans internet.',
   url: resolveSiteUrl(),
   locale: 'fr_BJ',
-  /** Couleur de l'icône */
+  /** Couleur du logo */
   themeColor: '#F15A24',
   timeZone: 'Africa/Porto-Novo',
+  keywords: [
+    'tontine',
+    'tontinier',
+    'collecteur de tontine',
+    'carnet de tontine',
+    'épargne journalière',
+    'cotisation',
+    'collecte journalière',
+    'gestion tontine',
+    'application tontine',
+    'Bénin',
+    'Cotonou',
+    'Porto-Novo',
+    'application hors ligne',
+  ],
 } as const;

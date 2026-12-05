@@ -43,6 +43,13 @@ const config: Config = {
           white: '#FFFFFF',
         },
       },
+      keyframes: {
+        shake: {
+          '0%, 100%': { transform: 'translateX(0)' },
+          '25%': { transform: 'translateX(-6px)' },
+          '75%': { transform: 'translateX(6px)' },
+        },
+      },
     },
   },
   plugins: [require('tailwindcss-animate')],

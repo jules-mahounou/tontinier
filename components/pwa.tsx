@@ -1,6 +1,53 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
+
+/* ── Installation (« Ajouter à l'écran d'accueil ») ── */
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
+}
+
+let deferredPrompt: BeforeInstallPromptEvent | null = null;
+const listeners = new Set<() => void>();
+const emit = () => listeners.forEach((l) => l());
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault(); // on affiche notre propre bouton
+    deferredPrompt = e as BeforeInstallPromptEvent;
+    emit();
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredPrompt = null;
+    emit();
+  });
+}
+
+/** `canInstall` : le navigateur propose l'installation (Android/Chrome, Edge…). */
+export function useInstallPrompt() {
+  const canInstall = useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb);
+      return () => listeners.delete(cb);
+    },
+    () => deferredPrompt !== null,
+    () => false
+  );
+
+  const install = async (): Promise<'accepted' | 'dismissed' | 'unavailable'> => {
+    if (!deferredPrompt) return 'unavailable';
+    const prompt = deferredPrompt;
+    await prompt.prompt();
+    const { outcome } = await prompt.userChoice;
+    deferredPrompt = null;
+    emit();
+    return outcome;
+  };
+
+  return { canInstall, install };
+}
 
 /** L'app tourne-t-elle en mode installé (écran d'accueil) ? */
 export function isStandalone(): boolean {

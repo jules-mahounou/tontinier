@@ -15,7 +15,7 @@ const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const PREFIX = 'tontinier-';
 const CACHE = `${PREFIX}${VERSION}`;
 
-const APP_ROUTES = ['/', '/connexion', '/carnet'];
+const APP_ROUTES = ['/', '/start', '/connexion', '/inscription', '/carnet'];
 const STATIC_ASSETS = [
   '/offline.html',
   '/manifest.webmanifest',
@@ -28,6 +28,7 @@ const STATIC_ASSETS = [
   '/maskable-512x512.png',
   '/brand/logo-orange.png',
   '/brand/logo-white.png',
+  '/brand/logo-tile.png',
 ];
 const NAV_TIMEOUT_MS = 3000;
 

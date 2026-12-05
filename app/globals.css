@@ -2,38 +2,66 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Palette tirée de l'icône : orange #F15A24 sur blanc. Le design complet viendra ensuite. */
+/*
+ * Deux thèmes : clair (blanc) et sombre (noir pur #000).
+ * Palette : blanc, noir et l'orange du logo (#F15A24). Toute autre teinte
+ * n'apparaît qu'en transparence.
+ */
 @layer base {
   :root {
     --background: 0 0% 100%;
-    --foreground: 20 14% 8%;
+    --foreground: 0 0% 4%;
     --card: 0 0% 100%;
-    --card-foreground: 20 14% 8%;
+    --card-foreground: 0 0% 4%;
     --primary: 16 88% 54%; /* #F15A24 */
     --primary-foreground: 0 0% 100%;
-    --muted: 20 20% 96%;
-    --muted-foreground: 20 6% 42%;
-    --destructive: 0 72% 46%;
+    --muted: 0 0% 96%;
+    --muted-foreground: 0 0% 38%;
+    --destructive: 0 72% 42%;
     --destructive-foreground: 0 0% 100%;
-    --border: 20 12% 88%;
-    --input: 20 12% 85%;
+    --border: 0 0% 90%;
+    --input: 0 0% 86%;
     --ring: 16 88% 54%;
-    --radius: 0.75rem;
+    --radius: 1rem;
+
+    /* Fond « arcs chromés » */
+    --arc-bg: #ffffff;
+    --arc-body: rgb(0 0 0 / 0.035);
+    --arc-core: #ffffff;
+    --arc-edge: rgb(0 0 0 / 0.07);
+    --arc-a: #ffffff;
+
+    /* Verre */
+    --glass: rgb(255 255 255 / 0.62);
+    --glass-strong: rgb(255 255 255 / 0.82);
+    --glass-border: rgb(255 255 255 / 0.75);
+    --glass-line: rgb(0 0 0 / 0.08);
   }
   .dark {
     --background: 0 0% 0%;
     --foreground: 0 0% 100%;
-    --card: 0 0% 4%;
+    --card: 0 0% 0%;
     --card-foreground: 0 0% 100%;
-    --primary: 16 90% 57%;
+    --primary: 16 88% 54%;
     --primary-foreground: 0 0% 100%;
-    --muted: 0 0% 9%;
-    --muted-foreground: 0 0% 60%;
-    --destructive: 0 72% 52%;
-    --destructive-foreground: 0 0% 100%;
+    --muted: 0 0% 8%;
+    --muted-foreground: 0 0% 62%;
+    --destructive: 0 80% 66%;
+    --destructive-foreground: 0 0% 0%;
     --border: 0 0% 14%;
-    --input: 0 0% 18%;
-    --ring: 16 90% 57%;
+    --input: 0 0% 20%;
+    --ring: 16 88% 54%;
+
+    --arc-bg: #000000;
+    --arc-body: rgb(255 255 255 / 0.03);
+    --arc-core: #ffffff;
+    --arc-edge: rgb(255 255 255 / 0.12);
+    --arc-a: #000000;
+
+    --glass: rgb(0 0 0 / 0.42);
+    --glass-strong: rgb(255 255 255 / 0.06);
+    --glass-border: rgb(255 255 255 / 0.1);
+    --glass-line: rgb(255 255 255 / 0.1);
     color-scheme: dark;
   }
 }
@@ -42,9 +70,46 @@
   * {
     @apply border-border;
   }
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
   body {
     @apply bg-background text-foreground antialiased;
-    /* Encoches iPhone */
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+}
+
+@layer components {
+  /* Panneau en verre */
+  .glass {
+    background: var(--glass);
+    border: 1px solid var(--glass-border);
+    -webkit-backdrop-filter: blur(28px) saturate(140%);
+    backdrop-filter: blur(28px) saturate(140%);
+  }
+  /* Champ posé sur le verre : aplat net, lisible */
+  .glass-input {
+    @apply h-12 w-full rounded-xl px-4 text-base text-foreground placeholder:text-muted-foreground/70 outline-none transition-[box-shadow,border-color];
+    background: var(--glass-strong);
+    border: 1px solid var(--glass-line);
+  }
+  .glass-input:focus {
+    border-color: hsl(var(--primary));
+    box-shadow: 0 0 0 3px rgb(241 90 36 / 0.2);
+  }
+  /* Bouton principal : aplat orange, sans dégradé */
+  .btn-primary {
+    @apply inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-primary-foreground transition-[transform,opacity] active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100;
+  }
+  .link {
+    @apply font-semibold text-primary underline-offset-4 hover:underline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
 }

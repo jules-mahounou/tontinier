@@ -49,9 +49,10 @@ const securityHeaders = [
   { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
   { key: 'Cross-Origin-Resource-Policy', value: 'same-origin' },
   { key: 'X-DNS-Prefetch-Control', value: 'off' },
-  // Données financières privées : jamais indexées
-  { key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' },
 ];
+
+// Pages de l'app (données privées) : jamais indexées ni archivées
+const PRIVATE_ROUTES = ['/carnet/:path*', '/start', '/mot-de-passe-oublie', '/nouveau-mot-de-passe'];
 
 const nextConfig = {
   poweredByHeader: false,
@@ -70,6 +71,10 @@ const nextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      ...PRIVATE_ROUTES.map((source) => ({
+        source,
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow, noarchive' }],
+      })),
       {
         // Le service worker ne doit jamais être mis en cache par le navigateur/CDN
         source: '/sw.js',

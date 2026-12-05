@@ -7,7 +7,7 @@ ce qu'il a encaissé (jour, semaine, mois) et qui doit bientôt récupérer sa c
 PWA Next.js hors ligne d'abord, installable sur iPhone et Android.
 Hébergement prévu : **https://tontine.momoly.site**.
 
-> Étape actuelle : **socle technique**. Les écrans sont provisoires, le design arrive ensuite.
+> Étape actuelle : page d'accueil, inscription, connexion, mot de passe et code PIN terminés. Le carnet est encore provisoire.
 
 ## Fonctionnement
 
@@ -41,7 +41,9 @@ Calculs dans `lib/stats.ts` (testés) — à ajuster selon ses vraies règles :
 ## Organisation
 
 ```
-app/            pages (/, /connexion, /carnet), manifest, robots
+app/            pages : / (accueil), /start (démarrage de l'app), /connexion, /inscription,
+                /mot-de-passe-oublie, /nouveau-mot-de-passe, /carnet ; manifest, robots,
+                sitemap, image de partage (opengraph-image)
 components/     synchro, service worker
 lib/
   local-db.ts   base locale (Dexie)

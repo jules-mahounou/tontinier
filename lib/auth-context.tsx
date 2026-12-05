@@ -8,7 +8,8 @@ import { db } from './local-db';
 import { lock, clearPin } from './pin';
 import { wipeLocal } from './store';
 import type { Profile } from './types';
-import type { Result } from './validation';
+import { cleanText, parsePhone, type Result } from './validation';
+import { isValidEmail, passwordProblem } from './password';
 
 /**
  * Authentification compatible hors ligne (même principe que MoMoLy).
@@ -32,6 +33,13 @@ interface AuthContextType {
   profile: Profile | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<Result<true>>;
+  /** `confirm` : un e-mail de confirmation a été envoyé (pas encore de session). */
+  signUp: (input: { fullName: string; phone: string; email: string; password: string }) => Promise<Result<'confirm' | 'signed_in'>>;
+  /** Toujours « ok » si l'e-mail est bien formé : ne révèle pas si un compte existe. */
+  requestPasswordReset: (email: string) => Promise<Result<true>>;
+  updatePassword: (password: string) => Promise<Result<true>>;
+  /** Lien reçu par e-mail (confirmation, mot de passe) : ouvre la session. */
+  exchangeCode: (code: string) => Promise<Result<true>>;
   /** `wipe` : efface aussi les données de ce téléphone (refusé si non sauvegardées, sauf `force`). */
   signOut: (opts?: { wipe?: boolean; force?: boolean }) => Promise<Result<true>>;
 }
@@ -45,6 +53,10 @@ const AuthContext = createContext<AuthContextType>({
   profile: null,
   loading: true,
   signIn: async () => ({ ok: false, error: 'Non initialisé' }),
+  signUp: async () => ({ ok: false, error: 'Non initialisé' }),
+  requestPasswordReset: async () => ({ ok: false, error: 'Non initialisé' }),
+  updatePassword: async () => ({ ok: false, error: 'Non initialisé' }),
+  exchangeCode: async () => ({ ok: false, error: 'Non initialisé' }),
   signOut: async () => ({ ok: true, value: true }),
 });
 
@@ -70,8 +82,15 @@ function writeLastUser(user: AuthUser | null) {
 }
 
 /** Message neutre : ne révèle pas si l'e-mail existe. */
+const OFFLINE = 'Pas de connexion internet. Cette étape en a besoin.';
+
+function isNetworkError(message: string) {
+  return (typeof navigator !== 'undefined' && !navigator.onLine) || /fetch|network|retryable/i.test(message);
+}
+
 function loginError(message: string): string {
-  if (/fetch|network/i.test(message)) return 'Pas de connexion internet. La première connexion en a besoin.';
+  if (isNetworkError(message)) return OFFLINE;
+  if (/not confirmed/i.test(message)) return 'Confirmez d’abord votre adresse e-mail : ouvrez le lien reçu par e-mail.';
   if (/rate|too many/i.test(message)) return 'Trop de tentatives. Réessayez dans quelques minutes.';
   return 'E-mail ou mot de passe incorrect.';
 }
@@ -144,13 +163,89 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(
     async (email: string, password: string): Promise<Result<true>> => {
       const e = email.trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) || e.length > 254) return { ok: false, error: 'E-mail invalide.' };
+      if (!isValidEmail(e)) return { ok: false, error: 'E-mail invalide.' };
       if (password.length < 1 || password.length > 128) return { ok: false, error: 'Mot de passe invalide.' };
       const { data, error } = await supabase.auth.signInWithPassword({ email: e, password });
       if (error || !data.session) return { ok: false, error: loginError(error?.message ?? '') };
       // Un autre compte était utilisé sur ce téléphone : on ne mélange jamais les données
       const previous = readLastUser();
       if (previous && previous.id !== data.session.user.id) clearPin(previous.id);
+      applySession(data.session);
+      return { ok: true, value: true };
+    },
+    [applySession]
+  );
+
+  const signUp = useCallback(
+    async (input: { fullName: string; phone: string; email: string; password: string }): Promise<Result<'confirm' | 'signed_in'>> => {
+      const fullName = cleanText(input.fullName);
+      if (fullName.length < 2 || fullName.length > 80) return { ok: false, error: 'Indiquez votre nom complet.' };
+      const phone = parsePhone(input.phone);
+      if (!phone.ok) return phone;
+      const email = input.email.trim().toLowerCase();
+      if (!isValidEmail(email)) return { ok: false, error: 'Adresse e-mail invalide.' };
+      const problem = passwordProblem(input.password);
+      if (problem) return { ok: false, error: `Mot de passe : ${problem}` };
+
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password: input.password,
+        options: {
+          data: { full_name: fullName, phone: phone.value },
+          emailRedirectTo: `${window.location.origin}/start`,
+        },
+      });
+      if (error) {
+        if (isNetworkError(error.message)) return { ok: false, error: OFFLINE };
+        if (/rate|too many/i.test(error.message)) return { ok: false, error: 'Trop de tentatives. Réessayez dans quelques minutes.' };
+        if (/password/i.test(error.message)) return { ok: false, error: 'Mot de passe trop faible ou déjà exposé dans une fuite. Choisissez-en un autre.' };
+        return { ok: false, error: 'Inscription impossible pour le moment. Réessayez.' };
+      }
+      if (data.session) {
+        applySession(data.session);
+        return { ok: true, value: 'signed_in' };
+      }
+      // Confirmation par e-mail (ou adresse déjà inscrite : même réponse, rien n'est révélé)
+      return { ok: true, value: 'confirm' };
+    },
+    [applySession]
+  );
+
+  const requestPasswordReset = useCallback(async (raw: string): Promise<Result<true>> => {
+    const email = raw.trim().toLowerCase();
+    if (!isValidEmail(email)) return { ok: false, error: 'Adresse e-mail invalide.' };
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/nouveau-mot-de-passe`,
+    });
+    if (error && isNetworkError(error.message)) return { ok: false, error: OFFLINE };
+    if (error && /rate|too many/i.test(error.message)) return { ok: false, error: 'Trop de demandes. Réessayez dans quelques minutes.' };
+    return { ok: true, value: true };
+  }, []);
+
+  const updatePassword = useCallback(async (password: string): Promise<Result<true>> => {
+    const problem = passwordProblem(password);
+    if (problem) return { ok: false, error: `Mot de passe : ${problem}` };
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) {
+      if (isNetworkError(error.message)) return { ok: false, error: OFFLINE };
+      if (/same|different/i.test(error.message)) return { ok: false, error: 'Choisissez un mot de passe différent de l’ancien.' };
+      return { ok: false, error: 'Le lien a expiré. Refaites une demande de nouveau mot de passe.' };
+    }
+    return { ok: true, value: true };
+  }, []);
+
+  const exchangeCode = useCallback(
+    async (code: string): Promise<Result<true>> => {
+      if (!/^[A-Za-z0-9-]{8,128}$/.test(code)) return { ok: false, error: 'Lien invalide.' };
+      const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+      if (error || !data.session) {
+        return {
+          ok: false,
+          error: isNetworkError(error?.message ?? '')
+            ? OFFLINE
+            : 'Ce lien a expiré ou a été ouvert sur un autre téléphone. Connectez-vous avec votre mot de passe.',
+        };
+      }
       applySession(data.session);
       return { ok: true, value: true };
     },
@@ -189,7 +284,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, loading, signIn, signOut }}>
+    <AuthContext.Provider
+      value={{ user, session, profile, loading, signIn, signUp, requestPasswordReset, updatePassword, exchangeCode, signOut }}
+    >
       {children}
     </AuthContext.Provider>
   );

@@ -131,6 +131,17 @@ assert.equal(await count(U1, 'payouts'), 1);
 assert.equal(await count(U2, 'payouts'), 0);
 console.log('✓ remises isolées par collecteur');
 
+// --- Téléphone de l'inscription copié dans le profil (et ignoré s'il est mal formé)
+const U3 = '33333333-3333-4333-8333-333333333333';
+const U4 = '44444444-4444-4444-8444-444444444444';
+await db.exec(`INSERT INTO auth.users VALUES ('${U3}','c@x.test','{"full_name":"  Awa  ","phone":"+229 01 97 00 00 00"}'),
+                                            ('${U4}','d@x.test','{"full_name":"Pirate","phone":"<script>"}')`);
+const p3 = (await db.query(`SELECT full_name, phone FROM profiles WHERE id=$1`, [U3])).rows[0];
+const p4 = (await db.query(`SELECT phone FROM profiles WHERE id=$1`, [U4])).rows[0];
+assert.deepEqual(p3, { full_name: 'Awa', phone: '+229 01 97 00 00 00' });
+assert.equal(p4.phone, null);
+console.log('✓ inscription : nom et téléphone copiés, téléphone invalide ignoré');
+
 // --- Anti-pause : seule chose permise à anon, et elle ne lit aucune donnée
 const alive = (await anon(`SELECT public.keep_alive() AS t`)).rows[0].t;
 assert.ok(alive instanceof Date);
