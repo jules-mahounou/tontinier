@@ -20,56 +20,52 @@ export function AuthShell({ title, subtitle, children }: { title: string; subtit
   );
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string };
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; hint?: string; trailing?: ReactNode };
 
-export function Field({ label, hint, className, ...props }: FieldProps) {
+/**
+ * Champ à libellé intégré. Plusieurs champs dans un `.stack` / `.row` forment un
+ * bloc : les bords qui se touchent restent droits (voir globals.css).
+ */
+export function Field({ label, hint, trailing, className, ...props }: FieldProps) {
   const id = useId();
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-foreground">
-        {label}
+    <div className={className}>
+      <label htmlFor={id} className={cn('field', trailing && 'pr-12')}>
+        <span className="field-label">{label}</span>
+        <input id={id} {...props} className="field-input" />
+        {trailing && <span className="absolute inset-y-0 right-0 flex items-center">{trailing}</span>}
       </label>
-      <input id={id} {...props} className={cn('glass-input', className)} />
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {hint && <p className="mt-1.5 px-1 text-xs leading-relaxed text-muted-foreground">{hint}</p>}
     </div>
   );
 }
 
-export function PasswordField({ label, hint, ...props }: FieldProps) {
-  const id = useId();
+export function PasswordField(props: FieldProps) {
   const [visible, setVisible] = useState(false);
   return (
-    <div className="space-y-1.5">
-      <label htmlFor={id} className="block text-sm font-medium text-foreground">
-        {label}
-      </label>
-      <div className="relative">
-        <input
-          id={id}
-          {...props}
-          type={visible ? 'text' : 'password'}
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          className="glass-input pr-12"
-        />
+    <Field
+      {...props}
+      type={visible ? 'text' : 'password'}
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
+      trailing={
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
-          className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-muted-foreground"
+          className="flex h-full w-12 items-center justify-center text-muted-foreground"
         >
           {visible ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
         </button>
-      </div>
-      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
-    </div>
+      }
+    />
   );
 }
 
-export function SubmitButton({ busy, children }: { busy?: boolean; children: ReactNode }) {
+export function SubmitButton({ busy, children, className }: { busy?: boolean; children: ReactNode; className?: string }) {
   return (
-    <button type="submit" disabled={busy} className="btn-primary">
+    <button type="submit" disabled={busy} className={cn('btn-primary', className)}>
       {busy && <Loader2 className="h-4 w-4 animate-spin" />}
       {children}
     </button>
@@ -82,10 +78,8 @@ export function Notice({ tone = 'error', children }: { tone?: 'error' | 'info'; 
     <p
       role={tone === 'error' ? 'alert' : 'status'}
       className={cn(
-        'rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed',
-        tone === 'error'
-          ? 'border-destructive/25 bg-destructive/[0.07] text-destructive'
-          : 'border-primary/25 bg-primary/[0.08] text-foreground'
+        'rc px-3.5 py-2.5 text-sm leading-relaxed',
+        tone === 'error' ? 'bg-destructive/[0.08] text-destructive' : 'bg-primary/[0.08] text-foreground'
       )}
     >
       {children}

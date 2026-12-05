@@ -102,7 +102,7 @@ function Key({ children, subtle, ...props }: React.ButtonHTMLAttributes<HTMLButt
         'flex h-16 select-none items-center justify-center rounded-2xl text-2xl font-semibold text-foreground transition-[transform,background-color] active:scale-95 disabled:opacity-40 disabled:active:scale-100',
         subtle
           ? 'text-muted-foreground'
-          : 'border border-[var(--glass-line)] bg-[var(--glass-strong)] active:bg-primary active:text-primary-foreground'
+          : 'bg-[var(--field)] active:bg-primary active:text-primary-foreground'
       )}
     >
       {children}

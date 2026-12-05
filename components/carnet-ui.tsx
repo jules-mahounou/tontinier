@@ -48,9 +48,25 @@ export function SectionTitle({ title, link, count }: { title: string; link?: { h
   );
 }
 
-/** Carte à plat, fine bordure. */
+/** Surface à plat, sans bordure. */
 export function Card({ className, children }: { className?: string; children: ReactNode }) {
-  return <div className={cn('rounded-2xl border border-[var(--glass-line)] bg-card', className)}>{children}</div>;
+  return <div className={cn('tile', className)}>{children}</div>;
+}
+
+/** Liste de lignes collées : seuls les coins extérieurs sont arrondis. */
+export function List({ children, className }: { children: ReactNode; className?: string }) {
+  return <div className={cn('stack', className)}>{children}</div>;
+}
+
+export function Row({ children, className, href }: { children: ReactNode; className?: string; href?: string }) {
+  const cls = cn('tile flex min-h-[60px] items-center gap-3 px-4 py-3', className);
+  return href ? (
+    <Link href={href} className={cls}>
+      {children}
+    </Link>
+  ) : (
+    <div className={cls}>{children}</div>
+  );
 }
 
 export function EmptyState({ title, text, action }: { title: string; text: string; action?: ReactNode }) {
@@ -150,9 +166,7 @@ export function PayButton({ client, paidToday, size = 'sm' }: { client: Client; 
       aria-label={paidToday ? `Ajouter une mise pour ${client.full_name}` : `Marquer ${client.full_name} payé`}
       className={cn(
         'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold transition-transform active:scale-95 disabled:opacity-60',
-        paidToday
-          ? 'border border-primary/30 bg-primary/10 text-primary'
-          : 'bg-primary text-primary-foreground'
+        paidToday ? 'bg-primary/10 text-primary' : 'bg-primary text-primary-foreground'
       )}
     >
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : paidToday ? <Plus className="h-4 w-4" /> : <Check className="h-4 w-4" />}

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import * as Dialog from '@radix-ui/react-dialog';
-import { CheckCircle2, Download, MoreVertical, PlusSquare, Share, X } from 'lucide-react';
+import { CheckCircle2, Download, MoreVertical, PlusSquare, Share } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { isIos, isStandalone, useInstallPrompt } from '@/components/pwa';
 
@@ -42,23 +42,18 @@ export function InstallCTA({ className, variant = 'light' }: { className?: strin
         Installer l&apos;app
       </button>
 
-      <Dialog.Root open={step !== 'idle'} onOpenChange={(o) => !o && setStep('idle')}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=open]:fade-in" />
-          <Dialog.Content className="glass fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-3xl p-6 text-foreground shadow-2xl outline-none data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:zoom-in-95">
-            <Dialog.Close aria-label="Fermer" className="absolute right-4 top-4 text-muted-foreground">
-              <X className="h-5 w-5" />
-            </Dialog.Close>
+      <Dialog open={step !== 'idle'} onOpenChange={(o) => !o && setStep('idle')}>
+        <DialogContent className="sm:max-w-sm">
 
             {step === 'installed' && (
               <>
-                <Dialog.Title className="flex items-center gap-2 text-lg font-bold">
+                <DialogHeader><DialogTitle className="flex items-center gap-2">
                   <CheckCircle2 className="h-5 w-5 text-tontine-orange" /> Tontinier est installé
-                </Dialog.Title>
-                <Dialog.Description className="mt-2 text-sm text-muted-foreground">
+                </DialogTitle>
+                <DialogDescription>
                   L’icône est sur votre écran d’accueil. L’app fonctionne même sans internet.
-                </Dialog.Description>
-                <a href="/start" className="btn-primary mt-5">
+                </DialogDescription></DialogHeader>
+                <a href="/start" className="btn-primary mb-2">
                   Ouvrir Tontinier
                 </a>
               </>
@@ -66,11 +61,11 @@ export function InstallCTA({ className, variant = 'light' }: { className?: strin
 
             {step === 'ios' && (
               <>
-                <Dialog.Title className="text-lg font-bold">Installer sur iPhone</Dialog.Title>
-                <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+                <DialogHeader><DialogTitle>Installer sur iPhone</DialogTitle>
+                <DialogDescription>
                   Dans <b>Safari</b>, en deux gestes :
-                </Dialog.Description>
-                <ol className="mt-4 space-y-3 text-sm">
+                </DialogDescription></DialogHeader>
+                <ol className="space-y-3 text-sm">
                   <li className="flex items-center gap-3">
                     <Share className="h-5 w-5 shrink-0 text-tontine-orange" /> Touchez <b>Partager</b> en bas de l’écran
                   </li>
@@ -78,7 +73,7 @@ export function InstallCTA({ className, variant = 'light' }: { className?: strin
                     <PlusSquare className="h-5 w-5 shrink-0 text-tontine-orange" /> Choisissez <b>Sur l’écran d’accueil</b>
                   </li>
                 </ol>
-                <a href="/start" className="mt-5 block text-center text-sm text-muted-foreground underline underline-offset-4">
+                <a href="/start" className="mb-2 block text-center text-sm text-muted-foreground underline underline-offset-4">
                   Continuer dans le navigateur
                 </a>
               </>
@@ -86,11 +81,11 @@ export function InstallCTA({ className, variant = 'light' }: { className?: strin
 
             {step === 'manual' && (
               <>
-                <Dialog.Title className="text-lg font-bold">Installer Tontinier</Dialog.Title>
-                <Dialog.Description className="mt-1 text-sm text-muted-foreground">
+                <DialogHeader><DialogTitle>Installer Tontinier</DialogTitle>
+                <DialogDescription>
                   Sur Android, dans Chrome :
-                </Dialog.Description>
-                <ol className="mt-4 space-y-3 text-sm">
+                </DialogDescription></DialogHeader>
+                <ol className="space-y-3 text-sm">
                   <li className="flex items-center gap-3">
                     <MoreVertical className="h-5 w-5 shrink-0 text-tontine-orange" /> Touchez le menu <b>⋮</b> en haut à droite
                   </li>
@@ -98,14 +93,13 @@ export function InstallCTA({ className, variant = 'light' }: { className?: strin
                     <Download className="h-5 w-5 shrink-0 text-tontine-orange" /> Choisissez <b>Installer l’application</b>
                   </li>
                 </ol>
-                <a href="/start" className="btn-primary mt-5">
+                <a href="/start" className="btn-primary mb-2">
                   Utiliser dans le navigateur
                 </a>
               </>
             )}
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
+        </DialogContent>
+      </Dialog>
     </>
   );
 }

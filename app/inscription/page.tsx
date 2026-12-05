@@ -68,46 +68,48 @@ export default function InscriptionPage() {
   return (
     <AuthShell title="Créer votre compte" subtitle="Votre carnet de tontine, prêt en deux minutes.">
       <form onSubmit={submit} className="space-y-4" noValidate>
-        <Field
-          label="Nom complet"
-          autoComplete="name"
-          placeholder="Ex. : Koffi Agbo"
-          maxLength={80}
-          required
-          value={fullName}
-          onChange={(e) => setFullName(e.target.value)}
-        />
-        <Field
-          label="Téléphone"
-          type="tel"
-          inputMode="tel"
-          autoComplete="tel"
-          placeholder="+229 01 00 00 00 00"
-          maxLength={20}
-          required
-          value={phone}
-          onChange={(e) => setPhone(e.target.value)}
-        />
-        <Field
-          label="Adresse e-mail"
-          type="email"
-          inputMode="email"
-          autoComplete="email"
-          placeholder="vous@exemple.com"
-          maxLength={254}
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <PasswordField
-          label="Mot de passe"
-          autoComplete="new-password"
-          hint={`${PASSWORD_MIN} caractères minimum, avec des lettres et des chiffres.`}
-          maxLength={72}
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        <div className="stack">
+          <Field
+            label="Nom complet"
+            autoComplete="name"
+            placeholder="Ex. : Koffi Agbo"
+            maxLength={80}
+            required
+            value={fullName}
+            onChange={(e) => setFullName(e.target.value)}
+          />
+          <Field
+            label="Téléphone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="+229 01 00 00 00 00"
+            maxLength={20}
+            required
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
+          <Field
+            label="Adresse e-mail"
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            placeholder="vous@exemple.com"
+            maxLength={254}
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <PasswordField
+            label="Mot de passe"
+            autoComplete="new-password"
+            hint={`${PASSWORD_MIN} caractères minimum, avec des lettres et des chiffres.`}
+            maxLength={72}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
         {error && <Notice>{error}</Notice>}
         <SubmitButton busy={busy}>{busy ? 'Création…' : 'Créer mon compte'}</SubmitButton>
         <p className="pt-1 text-center text-sm text-muted-foreground">

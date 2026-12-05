@@ -2,21 +2,25 @@
 
 import { Suspense, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { HandCoins, Pencil, Phone } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Archive, HandCoins, Pencil, Phone, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useClient, useClientPayments, useClientPayouts } from '@/lib/hooks';
 import { useToday } from '@/components/access-gate';
-import { clientStatus, cycleCard, type CycleCell } from '@/lib/stats';
-import { cancelPayment, recordPayment, recordPayout } from '@/lib/store';
+import { clientStatus, cycleCard, type ClientStatus, type CycleCell } from '@/lib/stats';
+import { archiveClient, cancelPayment, recordPayment, recordPayout, updateClient } from '@/lib/store';
 import { dayKey } from '@/lib/dates';
 import { formatDayShort, formatFCFA, plural } from '@/lib/format';
 import { isUuid } from '@/lib/validation';
-import { Card, EmptyState, PageHeader, PayButton, ProgressBar, SectionTitle, StateBadge } from '@/components/carnet-ui';
+import { Card, EmptyState, List, PageHeader, PayButton, ProgressBar, Row, SectionTitle, StateBadge } from '@/components/carnet-ui';
 import { Field, Notice, SubmitButton } from '@/components/auth-ui';
+import { ClientForm } from '@/components/client-form';
 import { toast } from '@/components/toast';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { Client, Payment, Payout } from '@/lib/types';
 import { cn } from '@/lib/utils';
+
+type Sheet = 'modifier' | 'autre' | 'remise' | null;
 
 export default function ClientPage() {
   return (
@@ -34,6 +38,7 @@ function ClientDetail() {
   const client = useClient(user?.id, id);
   const payments = useClientPayments(id);
   const payouts = useClientPayouts(id);
+  const [sheet, setSheet] = useState<Sheet>(null);
 
   const s = useMemo(() => (client && payments && today ? clientStatus(client, payments, today) : null), [client, payments, today]);
   const cells = useMemo(() => (client && payments && today ? cycleCard(client, payments, today) : []), [client, payments, today]);
@@ -59,52 +64,62 @@ function ClientDetail() {
   const paidToday = payments.some((p) => !p.deleted_at && p.paid_on === today);
   const target = client.daily_amount * client.cycle_days;
   const telHref = client.phone ? `tel:${client.phone.replace(/[^\d+]/g, '')}` : null;
+  const showPayout = s.payoutDue > 0 && (s.state === 'a_remettre' || s.daysToEnd <= 3);
 
   return (
     <main>
-      <PageHeader
-        title={client.full_name}
-        subtitle={`Mise ${formatFCFA(client.daily_amount)} · cycle de ${client.cycle_days} jours`}
-        back="/carnet/clients"
-        action={
-          <Link
-            href={`/carnet/client/modifier?id=${client.id}`}
-            aria-label="Modifier le client"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--glass-line)] text-muted-foreground"
-          >
-            <Pencil className="h-4 w-4" />
-          </Link>
-        }
-      />
+      <PageHeader title={client.full_name} subtitle={`Mise ${formatFCFA(client.daily_amount)} · cycle de ${client.cycle_days} jours`} back="/carnet/clients" />
 
-      <Card className="p-5">
-        <div className="flex items-center justify-between">
-          <StateBadge state={s.state} lateDays={s.lateDays} />
-          <span className="text-xs text-muted-foreground">
-            du {formatDayShort(client.cycle_start)} au {formatDayShort(s.cycleEnd)}
-          </span>
-        </div>
-        <p className="mt-4 text-3xl font-black tracking-tight text-foreground">{formatFCFA(s.paidInCycle)}</p>
-        <p className="text-sm text-muted-foreground">sur {formatFCFA(target)} pour ce cycle</p>
-        <ProgressBar value={s.paidDays} max={client.cycle_days} className="mt-4" />
-        <p className="mt-2 text-xs text-muted-foreground">
-          {plural(Math.min(s.paidDays, client.cycle_days), 'mise')} sur {client.cycle_days}
-          {s.lateDays > 0 && <span className="font-semibold text-destructive"> · {plural(s.lateDays, 'mise')} en retard</span>}
-        </p>
-        {telHref && (
-          <a href={telHref} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">
-            <Phone className="h-4 w-4" /> {client.phone}
-          </a>
-        )}
-      </Card>
-
-      <div className="mt-4">
+      {/* Résumé du cycle + actions : un seul bloc */}
+      <div className="stack">
+        <Card className="p-5">
+          <div className="flex items-center justify-between gap-2">
+            <StateBadge state={s.state} lateDays={s.lateDays} />
+            <span className="text-xs text-muted-foreground">
+              du {formatDayShort(client.cycle_start)} au {formatDayShort(s.cycleEnd)}
+            </span>
+          </div>
+          <p className="mt-4 text-3xl font-black tracking-tight text-foreground">{formatFCFA(s.paidInCycle)}</p>
+          <p className="text-sm text-muted-foreground">sur {formatFCFA(target)} pour ce cycle</p>
+          <ProgressBar value={s.paidDays} max={client.cycle_days} className="mt-4" />
+          <p className="mt-2 text-xs text-muted-foreground">
+            {plural(Math.min(s.paidDays, client.cycle_days), 'mise')} sur {client.cycle_days}
+            {s.lateDays > 0 && <span className="font-semibold text-destructive"> · {plural(s.lateDays, 'mise')} en retard</span>}
+          </p>
+          {telHref && (
+            <a href={telHref} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-primary">
+              <Phone className="h-4 w-4" /> {client.phone}
+            </a>
+          )}
+        </Card>
         <PayButton client={client} paidToday={paidToday} size="lg" />
+        <div className="row">
+          <button type="button" onClick={() => setSheet('autre')} className="btn-soft text-sm">
+            <Plus className="h-4 w-4" /> Autre montant
+          </button>
+          <button type="button" onClick={() => setSheet('modifier')} className="btn-soft text-sm">
+            <Pencil className="h-4 w-4" /> Modifier
+          </button>
+        </div>
       </div>
-      <OtherPayment client={client} />
 
-      {s.payoutDue > 0 && (s.state === 'a_remettre' || s.daysToEnd <= 3) && (
-        <PayoutCard client={client} amount={s.payoutDue} commission={s.commission} ended={s.daysToEnd <= 0} />
+      {showPayout && (
+        <div className="stack mt-6">
+          <Card className="flex items-start gap-3 p-5">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <HandCoins className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="font-bold text-foreground">{s.daysToEnd <= 0 ? 'Cycle terminé' : 'Fin de cycle bientôt'}</p>
+              <p className="text-sm text-muted-foreground">
+                À remettre : <b className="text-foreground">{formatFCFA(s.payoutDue)}</b> · votre commission {formatFCFA(s.commission)}
+              </p>
+            </div>
+          </Card>
+          <button type="button" onClick={() => setSheet('remise')} className="btn-primary">
+            Remettre {formatFCFA(s.payoutDue)}
+          </button>
+        </div>
       )}
 
       <SectionTitle title="Sa carte" />
@@ -112,27 +127,88 @@ function ClientDetail() {
 
       <SectionTitle title="Historique" />
       <History payments={payments} payouts={payouts ?? []} />
+
+      <EditSheet open={sheet === 'modifier'} onClose={() => setSheet(null)} client={client} />
+      <OtherPaymentSheet open={sheet === 'autre'} onClose={() => setSheet(null)} client={client} />
+      <PayoutSheet open={sheet === 'remise'} onClose={() => setSheet(null)} client={client} status={s} />
     </main>
   );
 }
 
-/* ── Autre montant ou autre date (rattrapage, report) ── */
+/* ── Feuilles (bottom sheet sur téléphone, fenêtre sur ordinateur) ── */
 
-function OtherPayment({ client }: { client: Client }) {
+function EditSheet({ open, onClose, client }: { open: boolean; onClose: () => void; client: Client }) {
   const { user } = useAuth();
-  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const [confirmArchive, setConfirmArchive] = useState(false);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Modifier</DialogTitle>
+          <DialogDescription>{client.full_name}</DialogDescription>
+        </DialogHeader>
+        {open && user && (
+          <ClientForm
+            initial={client}
+            submitLabel="Enregistrer"
+            onSubmit={async (v) => {
+              const r = await updateClient(user.id, client.id, {
+                full_name: v.full_name,
+                phone: v.phone,
+                daily_amount: v.daily_amount,
+                cycle_days: v.cycle_days,
+                cycle_start: v.cycle_start,
+                note: v.note,
+              });
+              if (!r.ok) return r.error;
+              toast('Modifications enregistrées');
+              onClose();
+              return null;
+            }}
+            extra={
+              confirmArchive ? (
+                <div className="stack">
+                  <p className="tile px-4 py-3 text-sm text-foreground">
+                    Archiver <b>{client.full_name}</b> ? Il disparaît de vos listes, son historique est conservé.
+                  </p>
+                  <div className="row">
+                    <button type="button" onClick={() => setConfirmArchive(false)} className="btn-soft text-sm">
+                      Garder
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await archiveClient(user.id, client.id);
+                        toast(`${client.full_name} archivé`);
+                        onClose();
+                        router.replace('/carnet/clients');
+                      }}
+                      className="btn-danger text-sm"
+                    >
+                      Archiver
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button type="button" onClick={() => setConfirmArchive(true)} className="mx-auto flex items-center gap-2 py-1 text-sm font-medium text-destructive">
+                  <Archive className="h-4 w-4" /> Archiver ce client
+                </button>
+              )
+            }
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function OtherPaymentSheet({ open, onClose, client }: { open: boolean; onClose: () => void; client: Client }) {
+  const { user } = useAuth();
   const [amount, setAmount] = useState('');
   const [day, setDay] = useState(dayKey());
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
-  if (!open) {
-    return (
-      <button type="button" onClick={() => setOpen(true)} className="mt-3 w-full text-center text-sm font-semibold text-primary">
-        Autre montant ou autre date
-      </button>
-    );
-  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -147,114 +223,113 @@ function OtherPayment({ client }: { client: Client }) {
       action: { label: 'Annuler', run: () => void cancelPayment(user.id, pid) },
     });
     setAmount('');
-    setOpen(false);
+    onClose();
   };
 
   return (
-    <Card className="mt-3 p-4">
-      <form onSubmit={submit} className="space-y-3" noValidate>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Montant (F)" inputMode="numeric" placeholder={String(client.daily_amount)} maxLength={12} value={amount} onChange={(e) => setAmount(e.target.value)} />
-          <Field label="Date" type="date" max={dayKey()} value={day} onChange={(e) => setDay(e.target.value)} />
-        </div>
-        {error && <Notice>{error}</Notice>}
-        <div className="flex gap-3">
-          <button type="button" onClick={() => setOpen(false)} className="h-12 flex-1 rounded-xl border border-[var(--glass-line)] text-sm font-semibold text-muted-foreground">
-            Fermer
-          </button>
-          <div className="flex-1">
-            <SubmitButton busy={busy}>Enregistrer</SubmitButton>
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Autre montant</DialogTitle>
+          <DialogDescription>Plusieurs mises d’un coup, ou un rattrapage à une autre date.</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="space-y-4" noValidate>
+          <div className="row">
+            <Field label="Montant (F)" inputMode="numeric" placeholder={String(client.daily_amount)} maxLength={12} value={amount} onChange={(e) => setAmount(e.target.value)} />
+            <Field label="Date" type="date" max={dayKey()} value={day} onChange={(e) => setDay(e.target.value)} />
           </div>
-        </div>
-      </form>
-    </Card>
+          {error && <Notice>{error}</Notice>}
+          <DialogFooter>
+            <SubmitButton busy={busy}>Enregistrer</SubmitButton>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/* ── Remise de fin de cycle ── */
-
-function PayoutCard({ client, amount, commission, ended }: { client: Client; amount: number; commission: number; ended: boolean }) {
+function PayoutSheet({ open, onClose, client, status }: { open: boolean; onClose: () => void; client: Client; status: ClientStatus }) {
   const { user } = useAuth();
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-
   const payout = async () => {
     if (!user || busy) return;
     setBusy(true);
     const r = await recordPayout(user.id, client.id);
     setBusy(false);
-    setConfirming(false);
+    onClose();
     if (!r.ok) toast(r.error, { tone: 'error' });
     else toast(`Remise enregistrée : ${formatFCFA(r.value.amount)}. Nouveau cycle démarré.`);
   };
-
   return (
-    <Card className="mt-6 border-primary/40 p-5">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <HandCoins className="h-5 w-5" />
-        </span>
-        <div>
-          <p className="font-bold text-foreground">{ended ? 'Cycle terminé' : 'Fin de cycle bientôt'}</p>
-          <p className="text-sm text-muted-foreground">
-            À remettre : <b className="text-foreground">{formatFCFA(amount)}</b> · votre commission {formatFCFA(commission)}
-          </p>
-        </div>
-      </div>
-      {confirming ? (
-        <div className="mt-4 flex gap-3">
-          <button type="button" onClick={() => setConfirming(false)} className="h-12 flex-1 rounded-xl border border-[var(--glass-line)] text-sm font-semibold text-muted-foreground">
-            Pas encore
+    <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Remise de fin de cycle</DialogTitle>
+          <DialogDescription>{client.full_name}</DialogDescription>
+        </DialogHeader>
+        <List>
+          <Row className="justify-between">
+            <span className="text-sm text-muted-foreground">Versé dans le cycle</span>
+            <span className="font-semibold text-foreground">{formatFCFA(status.paidInCycle)}</span>
+          </Row>
+          <Row className="justify-between">
+            <span className="text-sm text-muted-foreground">Votre commission</span>
+            <span className="font-semibold text-foreground">− {formatFCFA(status.commission)}</span>
+          </Row>
+          <Row className="justify-between">
+            <span className="text-sm font-semibold text-foreground">À remettre au client</span>
+            <span className="text-lg font-black text-primary">{formatFCFA(status.payoutDue)}</span>
+          </Row>
+        </List>
+        <p className="text-xs text-muted-foreground">Une fois confirmée, la remise est enregistrée et un nouveau cycle commence pour ce client.</p>
+        <DialogFooter>
+          <button type="button" onClick={payout} disabled={busy} className="btn-primary">
+            Confirmer la remise
           </button>
-          <button type="button" onClick={payout} disabled={busy} className="btn-primary flex-1">
-            Confirmer
-          </button>
-        </div>
-      ) : (
-        <button type="button" onClick={() => setConfirming(true)} className="btn-primary mt-4">
-          Remettre {formatFCFA(amount)}
-        </button>
-      )}
-    </Card>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
-/* ── La carte du cycle, case par case ── */
+/* ── La carte du cycle : point orange sur les jours payés ── */
 
 function CycleGrid({ cells }: { cells: CycleCell[] }) {
   return (
     <Card className="p-4">
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-y-1.5">
         {cells.map((c) => (
-          <div
-            key={c.n}
-            title={`Mise ${c.n} · ${formatDayShort(c.day)}`}
-            className={cn(
-              'flex aspect-square items-center justify-center rounded-lg text-xs font-semibold',
-              c.state === 'paid' && 'bg-primary text-primary-foreground',
-              c.state === 'late' && 'border border-destructive/50 text-destructive',
-              c.state === 'today' && 'border-2 border-primary text-primary',
-              c.state === 'future' && 'bg-foreground/[0.05] text-muted-foreground'
-            )}
-          >
-            {c.n}
+          <div key={c.n} className="flex justify-center">
+            <div
+              title={`Mise ${c.n} · ${formatDayShort(c.day)}`}
+              className={cn(
+                'relative flex h-10 w-10 items-center justify-center rounded-full text-sm',
+                c.state === 'paid' && 'bg-primary/[0.08] font-semibold text-foreground',
+                c.state === 'late' && 'font-semibold text-destructive',
+                c.state === 'today' && 'font-bold text-primary ring-2 ring-inset ring-primary/60',
+                c.state === 'future' && 'text-muted-foreground/60'
+              )}
+            >
+              {c.n}
+              {c.state === 'paid' && <span aria-hidden className="absolute bottom-1 h-1 w-1 rounded-full bg-primary" />}
+              {c.state === 'late' && <span aria-hidden className="absolute bottom-1 h-1 w-3 rounded-full bg-destructive/50" />}
+            </div>
           </div>
         ))}
       </div>
       <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
-        <Legend className="bg-primary" label="Payée" />
-        <Legend className="border border-destructive/60" label="En retard" />
-        <Legend className="border-2 border-primary" label="Aujourd’hui" />
-        <Legend className="bg-foreground/10" label="À venir" />
+        <Legend dot="bg-primary" label="Payée" />
+        <Legend dot="bg-destructive/60" label="En retard" />
+        <Legend dot="ring-2 ring-primary/60" label="Aujourd’hui" />
       </div>
     </Card>
   );
 }
 
-function Legend({ className, label }: { className: string; label: string }) {
+function Legend({ dot, label }: { dot: string; label: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
-      <span className={cn('h-3 w-3 rounded', className)} /> {label}
+      <span className={cn('h-2 w-2 rounded-full', dot)} /> {label}
     </span>
   );
 }
@@ -267,15 +342,17 @@ function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[]
 
   const items = [
     ...payments.map((p) => ({ kind: 'pay' as const, id: p.id, day: p.paid_on, at: p.created_at, amount: p.amount, note: p.note, deleted: !!p.deleted_at })),
-    ...payouts.filter((p) => !p.deleted_at).map((p) => ({ kind: 'out' as const, id: p.id, day: p.paid_on, at: p.created_at, amount: p.amount, note: `Commission ${formatFCFA(p.commission)}`, deleted: false })),
+    ...payouts
+      .filter((p) => !p.deleted_at)
+      .map((p) => ({ kind: 'out' as const, id: p.id, day: p.paid_on, at: p.created_at, amount: p.amount, note: `Commission ${formatFCFA(p.commission)}`, deleted: false })),
   ].sort((a, b) => b.day.localeCompare(a.day) || b.at.localeCompare(a.at));
 
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Aucun versement pour l’instant.</p>;
 
   return (
-    <Card className="divide-y divide-[var(--glass-line)]">
+    <List>
       {items.slice(0, 60).map((it) => (
-        <div key={it.id} className={cn('flex items-center gap-3 px-4 py-3', it.deleted && 'opacity-50')}>
+        <Row key={it.id} className={cn(it.deleted && 'opacity-50')}>
           <div className="min-w-0 flex-1">
             <p className={cn('font-semibold text-foreground', it.deleted && 'line-through')}>
               {it.kind === 'out' ? 'Remise' : 'Versement'} · {formatDayShort(it.day)}
@@ -285,8 +362,8 @@ function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[]
           <p className={cn('font-bold', it.kind === 'out' ? 'text-foreground' : 'text-primary', it.deleted && 'line-through')}>
             {it.kind === 'out' ? '−' : '+'} {formatFCFA(it.amount)}
           </p>
-          {it.kind === 'pay' && !it.deleted && user && (
-            confirmId === it.id ? (
+          {it.kind === 'pay' && !it.deleted && user &&
+            (confirmId === it.id ? (
               <button
                 type="button"
                 onClick={() => {
@@ -302,10 +379,9 @@ function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[]
               <button type="button" onClick={() => setConfirmId(it.id)} className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground">
                 Annuler
               </button>
-            )
-          )}
-        </div>
+            ))}
+        </Row>
       ))}
-    </Card>
+    </List>
   );
 }

@@ -53,6 +53,7 @@ function ProfileForm({ userId, profile }: { userId: string; profile: Profile | n
           else toast('Profil enregistré');
         }}
       >
+        <div className="stack">
         <Field label="Nom complet" autoComplete="name" maxLength={80} value={fullName} onChange={(e) => setFullName(e.target.value)} />
         <Field
           label="Téléphone"
@@ -64,6 +65,7 @@ function ProfileForm({ userId, profile }: { userId: string; profile: Profile | n
           onChange={(e) => setPhone(e.target.value)}
           hint="Affiché sur les reçus de vos clients."
         />
+        </div>
         {error && <Notice>{error}</Notice>}
         <SubmitButton busy={busy}>Enregistrer</SubmitButton>
       </form>
@@ -94,7 +96,8 @@ function SyncSection() {
           type="button"
           onClick={() => void syncNow()}
           disabled={!canSync || syncing}
-          className="mt-3 inline-flex h-10 items-center gap-2 rounded-xl border border-[var(--glass-line)] px-4 text-sm font-semibold text-foreground disabled:opacity-50"
+          className="mt-3 inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-foreground disabled:opacity-50"
+          style={{ background: 'var(--field)' }}
         >
           <RefreshCw className={syncing ? 'h-4 w-4 animate-spin' : 'h-4 w-4'} /> Sauvegarder maintenant
         </button>
@@ -120,32 +123,32 @@ function AccountSection() {
   return (
     <>
       <SectionTitle title="Compte" />
-      <Card className="divide-y divide-[var(--glass-line)]">
-        <button type="button" onClick={() => void leave(false)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium text-foreground">
+      <div className="stack">
+        <button type="button" onClick={() => void leave(false)} className="tile flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium text-foreground">
           <LogOut className="h-4 w-4 text-muted-foreground" /> Se déconnecter
         </button>
         {confirmWipe ? (
-          <div className="p-4">
+          <div className="tile p-4">
             <p className="text-sm text-foreground">
               Vos données seront effacées de <b>ce téléphone</b> uniquement. Elles restent sauvegardées en ligne et
               reviennent à la prochaine connexion.
             </p>
             {pending > 0 && <p className="mt-2 text-sm font-semibold text-destructive">{pending} modification(s) pas encore sauvegardée(s) : connectez-vous à internet d’abord.</p>}
-            <div className="mt-3 flex gap-3">
-              <button type="button" onClick={() => setConfirmWipe(false)} className="h-11 flex-1 rounded-xl border border-[var(--glass-line)] text-sm font-semibold text-muted-foreground">
+            <div className="row mt-3">
+              <button type="button" onClick={() => setConfirmWipe(false)} className="btn-soft h-11 text-sm">
                 Annuler
               </button>
-              <button type="button" onClick={() => void leave(true)} disabled={pending > 0} className="h-11 flex-1 rounded-xl bg-destructive text-sm font-semibold text-destructive-foreground disabled:opacity-50">
+              <button type="button" onClick={() => void leave(true)} disabled={pending > 0} className="btn-danger h-11 text-sm">
                 Effacer et sortir
               </button>
             </div>
           </div>
         ) : (
-          <button type="button" onClick={() => setConfirmWipe(true)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium text-destructive">
+          <button type="button" onClick={() => setConfirmWipe(true)} className="tile flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm font-medium text-destructive">
             <Trash2 className="h-4 w-4" /> Se déconnecter et effacer ce téléphone
           </button>
         )}
-      </Card>
+      </div>
       {error && <div className="mt-3"><Notice>{error}</Notice></div>}
     </>
   );

@@ -47,25 +47,27 @@ export default function ConnexionPage() {
     <AuthShell title="Bon retour" subtitle="Connectez-vous pour ouvrir votre carnet.">
       <form onSubmit={submit} className="space-y-4" noValidate>
         {info && <Notice tone="info">{info}</Notice>}
-        <Field
-          label="Adresse e-mail"
-          type="email"
-          inputMode="email"
-          autoComplete="username"
-          placeholder="vous@exemple.com"
-          maxLength={254}
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <PasswordField
-          label="Mot de passe"
-          autoComplete="current-password"
-          maxLength={128}
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
+        <div className="stack">
+          <Field
+            label="Adresse e-mail"
+            type="email"
+            inputMode="email"
+            autoComplete="username"
+            placeholder="vous@exemple.com"
+            maxLength={254}
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+          <PasswordField
+            label="Mot de passe"
+            autoComplete="current-password"
+            maxLength={128}
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
         <div className="-mt-1 text-right">
           <Link href="/mot-de-passe-oublie" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
             Mot de passe oublié ?

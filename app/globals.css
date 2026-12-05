@@ -23,6 +23,8 @@
     --input: 0 0% 86%;
     --ring: 16 88% 54%;
     --radius: 1rem;
+    --r: 0.875rem; /* arrondi d'un élément seul */
+    --r-in: 4px; /* bords qui se touchent */
 
     /* Fond « arcs chromés » */
     --arc-bg: #ffffff;
@@ -36,6 +38,10 @@
     --glass-strong: rgb(255 255 255 / 0.82);
     --glass-border: rgb(255 255 255 / 0.75);
     --glass-line: rgb(0 0 0 / 0.08);
+
+    /* Aplats */
+    --tile: rgb(0 0 0 / 0.035);
+    --field: rgb(0 0 0 / 0.05);
   }
   .dark {
     --background: 0 0% 0%;
@@ -62,6 +68,9 @@
     --glass-strong: rgb(255 255 255 / 0.06);
     --glass-border: rgb(255 255 255 / 0.1);
     --glass-line: rgb(255 255 255 / 0.1);
+
+    --tile: rgb(255 255 255 / 0.06);
+    --field: rgb(255 255 255 / 0.09);
     color-scheme: dark;
   }
 }
@@ -79,29 +88,119 @@
 }
 
 @layer components {
-  /* Panneau en verre */
+  /*
+   * Règle des coins : un élément seul est arrondi ; dans un groupe (.stack, .row),
+   * les bords qui se touchent restent presque droits. Tout élément « .rc » lit ses
+   * quatre rayons dans --tl --tr --br --bl (arrondi complet par défaut).
+   */
+  .rc {
+    border-radius: var(--tl, var(--r)) var(--tr, var(--r)) var(--br, var(--r)) var(--bl, var(--r));
+  }
+  .stack {
+    @apply flex flex-col gap-[3px];
+  }
+  .stack > * {
+    --tl: var(--r-in);
+    --tr: var(--r-in);
+    --br: var(--r-in);
+    --bl: var(--r-in);
+  }
+  .stack > :first-child {
+    --tl: var(--r);
+    --tr: var(--r);
+  }
+  .stack > :last-child {
+    --bl: var(--r);
+    --br: var(--r);
+  }
+  .row {
+    @apply flex gap-[3px];
+  }
+  .row > * {
+    @apply min-w-0 flex-1;
+  }
+  .row > :not(:first-child) {
+    --tl: var(--r-in);
+    --bl: var(--r-in);
+  }
+  .row > :not(:last-child) {
+    --tr: var(--r-in);
+    --br: var(--r-in);
+  }
+
+  /* Surfaces à plat, sans bordure */
+  .tile {
+    @apply rc;
+    background: var(--tile);
+  }
+
+  /* Panneau en verre (écrans d'accès) */
   .glass {
     background: var(--glass);
     border: 1px solid var(--glass-border);
     -webkit-backdrop-filter: blur(28px) saturate(140%);
     backdrop-filter: blur(28px) saturate(140%);
   }
-  /* Champ posé sur le verre : aplat net, lisible */
+
+  /* Champ : libellé dans le champ, aplat sans bordure */
+  .field {
+    @apply rc relative block cursor-text px-4 pb-2 pt-2 transition-shadow;
+    background: var(--field);
+  }
+  .field:focus-within {
+    box-shadow: inset 0 0 0 1.5px hsl(var(--primary));
+  }
+  .field-label {
+    @apply block text-[11px] font-medium leading-4 text-muted-foreground;
+  }
+  .field-input {
+    @apply block h-7 w-full bg-transparent p-0 text-base text-foreground outline-none placeholder:text-muted-foreground/60;
+  }
+  /* Champ simple sans libellé (recherche…) */
   .glass-input {
-    @apply h-12 w-full rounded-xl px-4 text-base text-foreground placeholder:text-muted-foreground/70 outline-none transition-[box-shadow,border-color];
-    background: var(--glass-strong);
-    border: 1px solid var(--glass-line);
+    @apply rc h-12 w-full px-4 text-base text-foreground outline-none placeholder:text-muted-foreground/70 transition-shadow;
+    background: var(--field);
   }
   .glass-input:focus {
-    border-color: hsl(var(--primary));
-    box-shadow: 0 0 0 3px rgb(241 90 36 / 0.2);
+    box-shadow: inset 0 0 0 1.5px hsl(var(--primary));
   }
-  /* Bouton principal : aplat orange, sans dégradé */
+
+  /* Boutons : aplats */
   .btn-primary {
-    @apply inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-primary-foreground transition-[transform,opacity] active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100;
+    @apply rc inline-flex h-12 w-full items-center justify-center gap-2 bg-primary px-5 text-base font-semibold text-primary-foreground transition-[transform,opacity] active:scale-[0.98] disabled:opacity-60 disabled:active:scale-100;
+  }
+  .btn-soft {
+    @apply rc inline-flex h-12 w-full items-center justify-center gap-2 px-5 text-base font-semibold text-foreground transition-[transform,opacity] active:scale-[0.98] disabled:opacity-50;
+    background: var(--field);
+  }
+  .btn-danger {
+    @apply rc inline-flex h-12 w-full items-center justify-center gap-2 bg-destructive px-5 text-base font-semibold text-destructive-foreground active:scale-[0.98] disabled:opacity-50;
   }
   .link {
     @apply font-semibold text-primary underline-offset-4 hover:underline;
+  }
+
+  /* Faisceau lumineux qui glisse sur le bord d'une pilule */
+  .beam {
+    @apply pointer-events-none absolute bottom-0 left-0 h-[2px] w-2/5 rounded-full;
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.95), transparent);
+    box-shadow: 0 0 12px 2px rgb(255 255 255 / 0.55);
+    animation: beam 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+  .beam-top {
+    @apply bottom-auto top-0;
+    animation-delay: -1.8s;
+    animation-direction: reverse;
+    opacity: 0.6;
+  }
+}
+
+@keyframes beam {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(260%);
   }
 }
 
@@ -112,4 +211,11 @@
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Pas de croix native dans les champs de recherche : l'app a la sienne */
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
 }

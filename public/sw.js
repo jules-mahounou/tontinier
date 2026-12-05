@@ -17,7 +17,7 @@ const CACHE = `${PREFIX}${VERSION}`;
 
 const APP_ROUTES = [
   '/', '/start', '/connexion', '/inscription',
-  '/carnet', '/carnet/clients', '/carnet/clients/nouveau', '/carnet/client', '/carnet/client/modifier', '/carnet/profil',
+  '/carnet', '/carnet/clients', '/carnet/client', '/carnet/historique', '/carnet/profil',
 ];
 const STATIC_ASSETS = [
   '/offline.html',

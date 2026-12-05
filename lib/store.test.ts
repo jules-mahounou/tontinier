@@ -64,23 +64,31 @@ describe('store', () => {
     expect((await store.recordPayout(U, c.value.id)).ok).toBe(false);
   });
 
-  it('reprise du carnet papier : client + versement de report au début du cycle', async () => {
+  it('reprise du carnet papier : une mise par jour coché, datée de ce jour', async () => {
     const start = addDays(dayKey(), -9);
-    const r = await store.addClientWithHistory(U, { full_name: 'Awa', daily_amount: 500, cycle_start: start, already_paid: '4 000' });
+    const days = [start, addDays(start, 1), addDays(start, 3), dayKey()];
+    const r = await store.addClientWithHistory(U, { full_name: 'Awa', daily_amount: 500, cycle_start: start, paid_days: [...days, start] });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const pays = await db.payments.where('client_id').equals(r.value.id).toArray();
-    expect(pays).toHaveLength(1);
-    expect(pays[0]).toMatchObject({ amount: 4000, paid_on: start, note: 'Report du carnet papier' });
+    const pays = (await db.payments.where('client_id').equals(r.value.id).toArray()).sort((a, b) => a.paid_on.localeCompare(b.paid_on));
+    expect(pays.map((p) => p.paid_on)).toEqual(days);
+    expect(pays.every((p) => p.amount === 500 && p.note === 'Report du carnet papier')).toBe(true);
   });
 
   it('reprise invalide : rien n\'est créé', async () => {
-    const r = await store.addClientWithHistory(U, { full_name: 'Awa', daily_amount: 500, already_paid: 'abc' });
-    expect(r.ok).toBe(false);
+    const start = addDays(dayKey(), -5);
+    const bad = [
+      { cycle_start: start, paid_days: [addDays(start, -1)] }, // avant le cycle
+      { cycle_start: start, paid_days: [addDays(dayKey(), 1)] }, // futur
+      { cycle_start: start, paid_days: ['2026-02-30'] },
+      { cycle_start: start, cycle_days: 2, paid_days: [start, addDays(start, 1), addDays(start, 2)] }, // trop de jours
+    ];
+    for (const b of bad) {
+      const r = await store.addClientWithHistory(U, { full_name: 'Awa', daily_amount: 500, ...b });
+      expect(r.ok).toBe(false);
+    }
     expect(await db.clients.count()).toBe(0);
-    const f = await store.addClientWithHistory(U, { full_name: 'Awa', daily_amount: 500, cycle_start: addDays(dayKey(), 3), already_paid: 500 });
-    expect(f.ok).toBe(false);
-    expect(await db.clients.count()).toBe(0);
+    expect(await db.payments.count()).toBe(0);
   });
 
   it('effacement local refusé tant que tout n\'est pas sauvegardé', async () => {

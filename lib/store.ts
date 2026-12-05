@@ -146,37 +146,40 @@ export async function recordPayment(
 }
 
 /**
- * Nouveau client repris du carnet papier : crée le client et, s'il avait déjà
- * versé dans le cycle en cours, un versement « Report du carnet papier » daté du
- * début du cycle. Tout ou rien.
+ * Nouveau client repris du carnet papier : crée le client et un versement d'une
+ * mise pour chaque jour déjà coché sur sa carte (« Report du carnet papier »).
+ * Les jours doivent être dans le cycle en cours, jusqu'à aujourd'hui. Tout ou rien.
  */
 export async function addClientWithHistory(
   collectorId: string,
-  input: ClientInput & { already_paid?: string | number }
+  input: ClientInput & { paid_days?: string[] }
 ): Promise<Result<Client>> {
-  const hasHistory = input.already_paid !== undefined && String(input.already_paid).trim() !== '' && String(input.already_paid).trim() !== '0';
-  let already = 0;
-  if (hasHistory) {
-    const r = parseAmount(input.already_paid!, LIMITS.paymentMax);
-    if (!r.ok) return { ok: false, error: `Déjà versé : ${r.error}` };
-    already = r.value;
-  }
   const start = input.cycle_start ?? dayKey();
-  if (already > 0 && start > dayKey()) {
-    return { ok: false, error: 'Un cycle qui commence dans le futur ne peut pas avoir de versements.' };
+  const today = dayKey();
+  const days = [...new Set(input.paid_days ?? [])].sort();
+  for (const d of days) {
+    if (!parseDay(d).ok) return { ok: false, error: 'Jour de versement invalide.' };
+    if (d < start) return { ok: false, error: 'Un jour coché est avant le début du cycle.' };
+    if (d > today) return { ok: false, error: 'Impossible de cocher un jour dans le futur.' };
   }
+  const cycle = parseCycleDays(input.cycle_days ?? 31);
+  if (cycle.ok && days.length > cycle.value) return { ok: false, error: 'Plus de jours cochés que la durée du cycle.' };
 
-  return db.transaction('rw', db.clients, db.payments, async () => {
-    const created = await addClient(collectorId, input);
-    if (!created.ok || already === 0) return created;
-    const paid = await recordPayment(collectorId, created.value.id, {
-      amount: already,
-      paid_on: created.value.cycle_start,
-      note: 'Report du carnet papier',
-    });
-    if (!paid.ok) throw new Error(paid.error); // annule aussi la création du client
-    return created;
-  }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'Enregistrement impossible.' }));
+  return db
+    .transaction('rw', db.clients, db.payments, async () => {
+      const created = await addClient(collectorId, input);
+      if (!created.ok || days.length === 0) return created;
+      for (const d of days) {
+        const paid = await recordPayment(collectorId, created.value.id, {
+          amount: created.value.daily_amount,
+          paid_on: d,
+          note: 'Report du carnet papier',
+        });
+        if (!paid.ok) throw new Error(paid.error); // annule tout, client compris
+      }
+      return created;
+    })
+    .catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'Enregistrement impossible.' }));
 }
 
 /** Annule un versement (suppression logique : il reste dans l'historique et le journal d'audit). */

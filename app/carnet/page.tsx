@@ -2,14 +2,15 @@
 
 import { useMemo } from 'react';
 import Link from 'next/link';
-import { ArrowRight, Search, UserRoundPen } from 'lucide-react';
+import { ArrowRight, UserRoundPen } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useClients, usePayments, usePayouts } from '@/lib/hooks';
 import { useToday } from '@/components/access-gate';
 import { commissions, overview, paidOn } from '@/lib/stats';
 import { formatDayLong, formatDayShort, formatFCFA, plural } from '@/lib/format';
 import { startOfMonth } from '@/lib/dates';
-import { Avatar, Card, EmptyState, PageHeader, PayButton, ProgressBar, SectionTitle, StateBadge } from '@/components/carnet-ui';
+import { Avatar, Card, EmptyState, List, PageHeader, PayButton, ProgressBar, Row, SectionTitle, StateBadge } from '@/components/carnet-ui';
+import { openNewClient } from '@/components/app-actions';
 
 export default function TableauDeBord() {
   const { user, profile } = useAuth();
@@ -46,8 +47,9 @@ export default function TableauDeBord() {
     <main>
       <PageHeader title={firstName ? `Bonjour ${firstName}` : 'Bonjour'} subtitle={capitalize(formatDayLong(today))} />
 
-      {/* Encaissé aujourd'hui : aplat orange */}
-      <section className="rounded-3xl bg-primary p-5 text-primary-foreground">
+      {/* Encaissé aujourd'hui (aplat orange) + semaine, mois, commissions : un seul bloc */}
+      <div className="stack">
+      <section className="rc bg-primary p-5 text-primary-foreground">
         <p className="text-sm font-medium text-white/80">Encaissé aujourd’hui</p>
         <p className="mt-1 text-4xl font-black tracking-tight">{formatFCFA(o.totals.today)}</p>
         <div className="mt-4 flex items-baseline justify-between text-sm">
@@ -60,22 +62,15 @@ export default function TableauDeBord() {
         <ProgressBar value={o.paidTodayCount} max={o.clientCount} className="mt-2 bg-white/25 [&>div]:bg-white" />
       </section>
 
-      <div className="mt-3 grid grid-cols-3 gap-3">
+      <div className="row">
         <MiniStat label="Semaine" value={formatFCFA(o.totals.week)} />
         <MiniStat label="Mois" value={formatFCFA(o.totals.month)} />
         <MiniStat label="Commissions" value={formatFCFA(monthCommission)} />
       </div>
-
-      <Link
-        href="/carnet/clients?chercher=1"
-        className="mt-4 flex h-14 items-center gap-3 rounded-2xl border border-[var(--glass-line)] bg-card px-4 text-muted-foreground transition-colors active:bg-foreground/5"
-      >
-        <Search className="h-5 w-5" />
-        <span className="flex-1 text-base">Chercher un client pour marquer payé</span>
-      </Link>
+      </div>
 
       {profileIncomplete && (
-        <Link href="/carnet/profil" className="mt-3 flex items-center gap-3 rounded-2xl bg-primary/10 px-4 py-3 text-sm text-foreground">
+        <Link href="/carnet/profil" className="rc mt-3 flex items-center gap-3 bg-primary/10 px-4 py-3 text-sm text-foreground">
           <UserRoundPen className="h-5 w-5 shrink-0 text-primary" />
           <span className="flex-1">Complétez votre profil : votre nom et votre téléphone apparaîtront sur les reçus de vos clients.</span>
           <ArrowRight className="h-4 w-4 text-primary" />
@@ -88,9 +83,9 @@ export default function TableauDeBord() {
             title="Ajoutez votre premier client"
             text="Reportez les clients de votre carnet papier, avec ce qu’ils ont déjà versé dans le cycle en cours."
             action={
-              <Link href="/carnet/clients/nouveau" className="btn-primary">
+              <button type="button" onClick={() => openNewClient()} className="btn-primary">
                 Ajouter un client
-              </Link>
+              </button>
             }
           />
         </div>
@@ -100,9 +95,9 @@ export default function TableauDeBord() {
           {o.payoutsSoon.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucun cycle ne se termine dans les 3 prochains jours.</p>
           ) : (
-            <Card className="divide-y divide-[var(--glass-line)]">
+            <List>
               {o.payoutsSoon.slice(0, 5).map((s) => (
-                <Link key={s.client.id} href={`/carnet/client?id=${s.client.id}`} className="flex items-center gap-3 px-4 py-3">
+                <Row key={s.client.id} href={`/carnet/client?id=${s.client.id}`}>
                   <Avatar name={s.client.full_name} />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-foreground">{s.client.full_name}</p>
@@ -118,9 +113,9 @@ export default function TableauDeBord() {
                     <p className="font-bold text-foreground">{formatFCFA(s.payoutDue)}</p>
                     <p className="text-[11px] text-muted-foreground">à remettre</p>
                   </div>
-                </Link>
+                </Row>
               ))}
-            </Card>
+            </List>
           )}
 
           <SectionTitle
@@ -131,9 +126,9 @@ export default function TableauDeBord() {
           {o.late.length === 0 ? (
             <p className="text-sm text-muted-foreground">Personne n’est en retard.</p>
           ) : (
-            <Card className="divide-y divide-[var(--glass-line)]">
+            <List>
               {o.late.slice(0, 5).map((s) => (
-                <div key={s.client.id} className="flex items-center gap-3 px-4 py-3">
+                <Row key={s.client.id}>
                   <Link href={`/carnet/client?id=${s.client.id}`} className="flex min-w-0 flex-1 items-center gap-3">
                     <Avatar name={s.client.full_name} />
                     <div className="min-w-0">
@@ -142,23 +137,23 @@ export default function TableauDeBord() {
                     </div>
                   </Link>
                   <PayButton client={s.client} paidToday={paidTodayIds.has(s.client.id)} />
-                </div>
+                </Row>
               ))}
-            </Card>
+            </List>
           )}
 
-          <SectionTitle title="Derniers versements du jour" link={{ href: '/carnet/clients', label: 'Clients' }} />
+          <SectionTitle title="Derniers versements du jour" link={{ href: '/carnet/historique', label: 'Historique' }} />
           {recent.length === 0 ? (
             <p className="text-sm text-muted-foreground">Aucun versement aujourd’hui pour l’instant.</p>
           ) : (
-            <Card className="divide-y divide-[var(--glass-line)]">
+            <List>
               {recent.map(({ p, c }) => (
-                <Link key={p.id} href={`/carnet/client?id=${c!.id}`} className="flex items-center justify-between px-4 py-3">
+                <Row key={p.id} href={`/carnet/client?id=${c!.id}`} className="justify-between">
                   <span className="truncate font-medium text-foreground">{c!.full_name}</span>
                   <span className="font-bold text-primary">+ {formatFCFA(p.amount)}</span>
-                </Link>
+                </Row>
               ))}
-            </Card>
+            </List>
           )}
         </>
       )}
