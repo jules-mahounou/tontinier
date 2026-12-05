@@ -96,3 +96,12 @@ describe('commissions', () => {
     expect(commissions([p(15000, 500, '2026-12-01'), p(30000, 1000, '2026-12-15'), p(1, 7, '2026-11-30')], '2026-12-01', '2026-12-31')).toBe(1500);
   });
 });
+
+describe('cycleCard', () => {
+  it('coche les cases dans l\'ordre, puis retards, jour et à venir', async () => {
+    const { cycleCard } = await import('./stats');
+    const cells = cycleCard(client('a', { cycle_days: 6 }), [pay('a', 1000, '2026-12-01')], '2026-12-04');
+    expect(cells.map((c) => c.state)).toEqual(['paid', 'paid', 'late', 'today', 'future', 'future']);
+    expect(cells[5]).toMatchObject({ n: 6, day: '2026-12-06' });
+  });
+});

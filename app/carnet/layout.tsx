@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AppFrame } from '@/components/app-frame';
 
 export const metadata: Metadata = {
   title: 'Carnet',
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <AppFrame>{children}</AppFrame>;
 }

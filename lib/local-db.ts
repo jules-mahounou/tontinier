@@ -35,6 +35,12 @@ class TontinierDB extends Dexie {
       payouts: 'id, [collector_id+synced], client_id',
       meta: 'key',
     });
+    // Lecture de tout le carnet d'un collecteur sans passer par l'état de synchro
+    this.version(2).stores({
+      clients: 'id, collector_id, [collector_id+synced], [collector_id+full_name]',
+      payments: 'id, collector_id, [collector_id+synced], [collector_id+paid_on], client_id',
+      payouts: 'id, collector_id, [collector_id+synced], client_id',
+    });
   }
 }
 

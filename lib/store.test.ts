@@ -64,6 +64,25 @@ describe('store', () => {
     expect((await store.recordPayout(U, c.value.id)).ok).toBe(false);
   });
 
+  it('reprise du carnet papier : client + versement de report au début du cycle', async () => {
+    const start = addDays(dayKey(), -9);
+    const r = await store.addClientWithHistory(U, { full_name: 'Awa', daily_amount: 500, cycle_start: start, already_paid: '4 000' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const pays = await db.payments.where('client_id').equals(r.value.id).toArray();
+    expect(pays).toHaveLength(1);
+    expect(pays[0]).toMatchObject({ amount: 4000, paid_on: start, note: 'Report du carnet papier' });
+  });
+
+  it('reprise invalide : rien n\'est créé', async () => {
+    const r = await store.addClientWithHistory(U, { full_name: 'Awa', daily_amount: 500, already_paid: 'abc' });
+    expect(r.ok).toBe(false);
+    expect(await db.clients.count()).toBe(0);
+    const f = await store.addClientWithHistory(U, { full_name: 'Awa', daily_amount: 500, cycle_start: addDays(dayKey(), 3), already_paid: 500 });
+    expect(f.ok).toBe(false);
+    expect(await db.clients.count()).toBe(0);
+  });
+
   it('effacement local refusé tant que tout n\'est pas sauvegardé', async () => {
     await store.addClient(U, { full_name: 'Awa', daily_amount: 500 });
     expect((await store.wipeLocal(U)).ok).toBe(false);

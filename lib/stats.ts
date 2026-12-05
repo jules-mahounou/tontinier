@@ -119,3 +119,30 @@ export function commissions(payouts: Payout[], from: string, to: string): number
     .filter((p) => p.paid_on >= from && p.paid_on <= to)
     .reduce((s, p) => s + p.commission, 0);
 }
+
+export type CellState = 'paid' | 'late' | 'today' | 'future';
+
+export interface CycleCell {
+  /** Numéro de la mise (1 à cycle_days) */
+  n: number;
+  day: string;
+  state: CellState;
+}
+
+/**
+ * La « carte » du client, comme sur le carnet papier : une case par jour du cycle.
+ * Les versements cochent les cases dans l'ordre (un versement de 3 mises coche 3 cases).
+ */
+export function cycleCard(client: Client, payments: Payment[], today: string): CycleCell[] {
+  const s = clientStatus(client, payments, today);
+  return Array.from({ length: client.cycle_days }, (_, i) => {
+    const n = i + 1;
+    const day = addDays(client.cycle_start, i);
+    let state: CellState;
+    if (n <= s.paidDays) state = 'paid';
+    else if (day < today) state = 'late';
+    else if (day === today) state = 'today';
+    else state = 'future';
+    return { n, day, state };
+  });
+}

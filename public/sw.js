@@ -15,7 +15,10 @@ const VERSION = new URL(self.location.href).searchParams.get('v') || 'dev';
 const PREFIX = 'tontinier-';
 const CACHE = `${PREFIX}${VERSION}`;
 
-const APP_ROUTES = ['/', '/start', '/connexion', '/inscription', '/carnet'];
+const APP_ROUTES = [
+  '/', '/start', '/connexion', '/inscription',
+  '/carnet', '/carnet/clients', '/carnet/clients/nouveau', '/carnet/client', '/carnet/client/modifier', '/carnet/profil',
+];
 const STATIC_ASSETS = [
   '/offline.html',
   '/manifest.webmanifest',

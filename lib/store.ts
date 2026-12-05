@@ -145,6 +145,40 @@ export async function recordPayment(
   return { ok: true, value: row };
 }
 
+/**
+ * Nouveau client repris du carnet papier : crée le client et, s'il avait déjà
+ * versé dans le cycle en cours, un versement « Report du carnet papier » daté du
+ * début du cycle. Tout ou rien.
+ */
+export async function addClientWithHistory(
+  collectorId: string,
+  input: ClientInput & { already_paid?: string | number }
+): Promise<Result<Client>> {
+  const hasHistory = input.already_paid !== undefined && String(input.already_paid).trim() !== '' && String(input.already_paid).trim() !== '0';
+  let already = 0;
+  if (hasHistory) {
+    const r = parseAmount(input.already_paid!, LIMITS.paymentMax);
+    if (!r.ok) return { ok: false, error: `Déjà versé : ${r.error}` };
+    already = r.value;
+  }
+  const start = input.cycle_start ?? dayKey();
+  if (already > 0 && start > dayKey()) {
+    return { ok: false, error: 'Un cycle qui commence dans le futur ne peut pas avoir de versements.' };
+  }
+
+  return db.transaction('rw', db.clients, db.payments, async () => {
+    const created = await addClient(collectorId, input);
+    if (!created.ok || already === 0) return created;
+    const paid = await recordPayment(collectorId, created.value.id, {
+      amount: already,
+      paid_on: created.value.cycle_start,
+      note: 'Report du carnet papier',
+    });
+    if (!paid.ok) throw new Error(paid.error); // annule aussi la création du client
+    return created;
+  }).catch((e: unknown) => ({ ok: false as const, error: e instanceof Error ? e.message : 'Enregistrement impossible.' }));
+}
+
 /** Annule un versement (suppression logique : il reste dans l'historique et le journal d'audit). */
 export async function cancelPayment(collectorId: string, id: string): Promise<Result<true>> {
   const p = await db.payments.get(id);
@@ -233,6 +267,28 @@ export async function wipeLocal(collectorId: string, { force = false } = {}): Pr
     await db.payouts.where('[collector_id+synced]').between([collectorId, 0], [collectorId, 1], true, true).delete();
     await db.profiles.delete(collectorId);
     await db.meta.where('key').startsWith(`${collectorId}:`).delete();
+  });
+  return { ok: true, value: true };
+}
+
+/** Compléter / modifier son profil (nom, téléphone). */
+export async function updateProfile(
+  collectorId: string,
+  input: { full_name: string; phone: string }
+): Promise<Result<true>> {
+  const name = parseName(input.full_name);
+  if (!name.ok) return fail(name);
+  const phone = parsePhone(input.phone);
+  if (!phone.ok) return fail(phone);
+  const now = nowIso();
+  const current = await db.profiles.get(collectorId);
+  await db.profiles.put({
+    id: collectorId,
+    created_at: current?.created_at ?? now,
+    full_name: name.value,
+    phone: phone.value,
+    updated_at: now,
+    synced: 0,
   });
   return { ok: true, value: true };
 }
