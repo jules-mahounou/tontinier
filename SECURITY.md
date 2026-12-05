@@ -37,6 +37,12 @@ Tout cela est vérifié par `npm run test:sql` (14 tests, dont des tentatives d'
 - Déconnexion avec effacement des données du téléphone, refusée tant que tout n'est pas sauvegardé.
 - Aucun `eval`, aucun `dangerouslySetInnerHTML` (interdits par ESLint).
 
+### E-mails (`app/api/auth/send-email`)
+- Supabase n'envoie aucun e-mail : il appelle notre hook, qui envoie depuis contact@momoly.site.
+- Chaque appel est signé (Standard Webhooks) : non signé, falsifié ou trop ancien → refusé.
+- Le lien de retour ne peut viser que tontine.momoly.site ; adresses et textes échappés dans le HTML.
+- SMTP en TLS vérifié (1.2 minimum), accès fichiers/URL de nodemailer coupés, version sans faille connue.
+
 ### Dépôt
 - CI : audit des dépendances, lint, types, tests, tests SQL, détection de secrets, build.
 - Dependabot : mises à jour hebdomadaires.

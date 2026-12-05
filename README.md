@@ -73,8 +73,12 @@ npm run check               # lint + types + tests + tests SQL
 1. **Supabase** : créer un projet dédié. Les migrations sont appliquées par GitHub Actions
    (workflow « Supabase migrations ») : ne PAS les exécuter à la main dans le SQL Editor.
    Faire les réglages listés dans [SECURITY.md](SECURITY.md) (confirmation d'e-mail, mots de passe…).
-2. **Vercel** : importer le dépôt, variables `NEXT_PUBLIC_SUPABASE_URL`,
-   `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL=https://tontine.momoly.site`.
+2. **Vercel** : importer le dépôt, variables (voir `.sample.env`) :
+   `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL=https://tontine.momoly.site`,
+   `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`, `SEND_EMAIL_HOOK_SECRET`.
+   **E-mails** : Supabase n'envoie rien. Supabase → Authentication → Hooks → Send Email → hook **HTTPS**
+   vers `https://tontine.momoly.site/api/auth/send-email`, « Generate secret », copier la valeur
+   (`v1,whsec_…`) dans `SEND_EMAIL_HOOK_SECRET` sur Vercel, puis redéployer.
 3. **Domaine** : Vercel → Settings → Domains → ajouter `tontine.momoly.site`, puis chez le
    registrar de momoly.site, un enregistrement `CNAME tontine → cname.vercel-dns.com`.
 4. **GitHub** → Settings → Secrets and variables → Actions → secrets :
