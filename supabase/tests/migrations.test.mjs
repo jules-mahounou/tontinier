@@ -131,4 +131,9 @@ assert.equal(await count(U1, 'payouts'), 1);
 assert.equal(await count(U2, 'payouts'), 0);
 console.log('✓ remises isolées par collecteur');
 
+// --- Anti-pause : seule chose permise à anon, et elle ne lit aucune donnée
+const alive = (await anon(`SELECT public.keep_alive() AS t`)).rows[0].t;
+assert.ok(alive instanceof Date);
+console.log('✓ keep_alive appelable sans connexion');
+
 console.log('\nTous les tests SQL passent.');

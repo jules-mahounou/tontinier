@@ -68,15 +68,15 @@ npm run check               # lint + types + tests + tests SQL
 
 ## Mise en production
 
-1. **Supabase** : créer un projet dédié, puis SQL Editor → exécuter
-   `supabase/migrations/20261205220000_init_tontinier.sql`. Faire les réglages listés dans
-   [SECURITY.md](SECURITY.md) (inscriptions fermées, mots de passe…). Créer le compte du collecteur
-   dans Authentication → Users.
+1. **Supabase** : créer un projet dédié, puis SQL Editor → exécuter **dans l'ordre** les fichiers de
+   `supabase/migrations/` (`20261205220000_init_tontinier.sql`, puis `20261205230000_keep_alive.sql`).
+   Faire les réglages listés dans [SECURITY.md](SECURITY.md) (confirmation d'e-mail, mots de passe…).
 2. **Vercel** : importer le dépôt, variables `NEXT_PUBLIC_SUPABASE_URL`,
    `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL=https://tontine.momoly.site`.
 3. **Domaine** : Vercel → Settings → Domains → ajouter `tontine.momoly.site`, puis chez le
    registrar de momoly.site, un enregistrement `CNAME tontine → cname.vercel-dns.com`.
-4. **GitHub** : secrets `SUPABASE_URL` et `SUPABASE_ANON_KEY` pour l'anti-pause.
+4. **GitHub** → Settings → Secrets and variables → Actions : secrets `SUPABASE_URL` et
+   `SUPABASE_ANON_KEY` pour l'anti-pause, puis Actions → « Supabase anti-pause » → Run workflow pour tester.
 5. **Sur l'iPhone** : ouvrir le site dans **Safari** → Partager → « Sur l'écran d'accueil ».
 
 Sécurité : voir [SECURITY.md](SECURITY.md).

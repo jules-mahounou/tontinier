@@ -17,6 +17,7 @@ n'est dans l'app.**
 | Données aberrantes | Montants entiers bornés, textes bornés, téléphone filtré, cycle 1–366 j |
 | Horloge du téléphone faussée | `updated_at` futur ramené à maintenant |
 | Traçabilité | `audit_log` : copie automatique de chaque création/modification, lecture seule, ni modifiable ni effaçable depuis l'app |
+| Anti-pause | `keep_alive()` : seule fonction appelable sans connexion, ne lit aucune table |
 | Fonctions privilégiées | `SECURITY DEFINER` avec `search_path = ''`, exécution retirée aux rôles publics |
 
 Tout cela est vérifié par `npm run test:sql` (14 tests, dont des tentatives d'attaque).
@@ -43,8 +44,9 @@ Tout cela est vérifié par `npm run test:sql` (14 tests, dont des tentatives d'
 
 ## Réglages Supabase à faire à la main (tableau de bord)
 1. **Projet dédié** à Tontinier (séparé de MoMoLy) : une fuite d'un côté ne touche pas l'autre.
-2. Authentication → Sign In / Providers → **désactiver « Allow new users to sign up »**.
-   Les comptes collecteurs sont créés à la main (Authentication → Users → Add user).
+2. Authentication → Sign In / Providers → Email : laisser les inscriptions ouvertes (le tontinier
+   s'inscrit lui-même) mais **garder « Confirm email » activé** : pas de compte sans e-mail vérifié.
+   Un compte qui s'inscrit ne voit que ses propres données (RLS), il ne peut rien lire d'autre.
 3. Authentication → Passwords : longueur minimale **12**, et activer **« Leaked password protection »**
    (si disponible sur le plan).
 4. Authentication → Rate limits : laisser les valeurs par défaut ou les baisser.

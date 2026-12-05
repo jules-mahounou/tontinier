@@ -1,23 +1,49 @@
 name: Supabase anti-pause
 
 # Le plan gratuit de Supabase met le projet en pause après 7 jours sans activité.
+# Tous les 3 jours, on exécute une vraie requête sur la base (fonction keep_alive,
+# voir supabase/migrations/20261205230000_keep_alive.sql).
+#
+# Secrets à créer : Settings → Secrets and variables → Actions → New repository secret
+#   SUPABASE_URL       https://xxxxxxxx.supabase.co
+#   SUPABASE_ANON_KEY  clé publique « anon » (JAMAIS la clé service_role)
+
 on:
   schedule:
     - cron: '17 6 */3 * *'   # tous les 3 jours vers 7 h à Porto-Novo
-  workflow_dispatch:
+  workflow_dispatch:          # bouton « Run workflow » pour tester à la main
 
 permissions: {}
 
 jobs:
   ping:
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
     steps:
-      - name: Requête légère (sans session : RLS renvoie une liste vide ou un refus, ce qui suffit)
+      - name: Réveiller la base
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' "$SUPABASE_URL/auth/v1/health" -H "apikey: $SUPABASE_ANON_KEY")
-          echo "HTTP $code"
-          [ "$code" = "200" ] || exit 1
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::Secrets SUPABASE_URL et/ou SUPABASE_ANON_KEY manquants"; exit 1
+          fi
+          case "$SUPABASE_URL" in https://*) ;; *) echo "::error::SUPABASE_URL doit commencer par https://"; exit 1;; esac
+
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o /tmp/resp.txt -w '%{http_code}' --max-time 30 \
+              -X POST "${SUPABASE_URL%/}/rest/v1/rpc/keep_alive" \
+              -H "apikey: $SUPABASE_ANON_KEY" \
+              -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+              -H "Content-Type: application/json" \
+              -d '{}' || echo 000)
+            if [ "$code" = "200" ]; then
+              echo "Supabase est réveillé ✅ (heure serveur : $(cat /tmp/resp.txt))"
+              exit 0
+            fi
+            echo "Tentative $attempt : HTTP $code"
+            sleep $((attempt * 20))
+          done
+          echo "::error::Supabase ne répond pas (dernier code : $code)"
+          cat /tmp/resp.txt
+          exit 1
