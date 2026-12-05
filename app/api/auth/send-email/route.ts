@@ -11,7 +11,7 @@ import {
 
 /**
  * « Send Email Hook » de Supabase Auth : Supabase n'envoie AUCUN e-mail lui-même.
- * Il appelle cette adresse et c'est Tontinier qui envoie, depuis contact@momoly.site,
+ * Il appelle cette adresse et c'est Tontinier qui envoie, depuis tontinier@momoly.site,
  * avec ses propres modèles.
  *
  * Sécurité :

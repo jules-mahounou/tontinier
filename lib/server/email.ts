@@ -6,8 +6,8 @@ import nodemailer from 'nodemailer';
  * comme MoMoLy. Supabase n'envoie rien lui-même : voir app/api/auth/send-email.
  *
  * Variables (Vercel + .env.local, jamais dans le code) :
- *   SMTP_HOST=mail67.lwspanel.com   SMTP_PORT=465   SMTP_USER=contact@momoly.site   SMTP_PASSWORD=…
- *   MAIL_FROM="Tontinier <contact@momoly.site>"
+ *   SMTP_HOST=mail67.lwspanel.com   SMTP_PORT=465   SMTP_USER=tontinier@momoly.site   SMTP_PASSWORD=…
+ *   MAIL_FROM="Tontinier <tontinier@momoly.site>"
  */
 
 export interface SendEmailParams {
