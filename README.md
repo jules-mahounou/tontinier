@@ -68,15 +68,26 @@ npm run check               # lint + types + tests + tests SQL
 
 ## Mise en production
 
-1. **Supabase** : créer un projet dédié, puis SQL Editor → exécuter **dans l'ordre** les fichiers de
-   `supabase/migrations/` (`20261205220000_init_tontinier.sql`, puis `20261205230000_keep_alive.sql`).
+1. **Supabase** : créer un projet dédié. Les migrations sont appliquées par GitHub Actions
+   (workflow « Supabase migrations ») : ne PAS les exécuter à la main dans le SQL Editor.
    Faire les réglages listés dans [SECURITY.md](SECURITY.md) (confirmation d'e-mail, mots de passe…).
 2. **Vercel** : importer le dépôt, variables `NEXT_PUBLIC_SUPABASE_URL`,
    `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL=https://tontine.momoly.site`.
 3. **Domaine** : Vercel → Settings → Domains → ajouter `tontine.momoly.site`, puis chez le
    registrar de momoly.site, un enregistrement `CNAME tontine → cname.vercel-dns.com`.
-4. **GitHub** → Settings → Secrets and variables → Actions : secrets `SUPABASE_URL` et
-   `SUPABASE_ANON_KEY` pour l'anti-pause, puis Actions → « Supabase anti-pause » → Run workflow pour tester.
+4. **GitHub** → Settings → Secrets and variables → Actions → secrets :
+
+   | Secret | Utilisé par | Où le trouver |
+   |---|---|---|
+   | `SUPABASE_URL` | anti-pause | Project Settings → API |
+   | `SUPABASE_ANON_KEY` | anti-pause | Project Settings → API (clé **anon**) |
+   | `SUPABASE_ACCESS_TOKEN` | migrations | supabase.com/dashboard/account/tokens |
+   | `SUPABASE_PROJECT_ID` | migrations | les 20 caractères de `https://xxxx.supabase.co` |
+   | `SUPABASE_DB_PASSWORD` | migrations | mot de passe de la base (Project Settings → Database) |
+
+   Puis Actions → « Supabase migrations » → Run workflow (simulation cochée, puis décochée),
+   et « Supabase anti-pause » → Run workflow.
+   Les migrations suivantes s'appliquent seules à chaque push sur `main` qui touche `supabase/migrations/`.
 5. **Sur l'iPhone** : ouvrir le site dans **Safari** → Partager → « Sur l'écran d'accueil ».
 
 Sécurité : voir [SECURITY.md](SECURITY.md).

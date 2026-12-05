@@ -1,0 +1,94 @@
+name: Supabase migrations
+
+# Applique les fichiers de supabase/migrations/ sur le projet Supabase de production.
+# - Automatique : à chaque push sur main qui touche supabase/migrations/
+# - Manuel : Actions → « Supabase migrations » → Run workflow (option « simulation »)
+# Les tests SQL (RLS, contraintes, audit) doivent passer AVANT tout envoi.
+# Chaque migration n'est appliquée qu'une fois (historique tenu par Supabase).
+#
+# Secrets (Settings → Secrets and variables → Actions) :
+#   SUPABASE_ACCESS_TOKEN   jeton personnel : supabase.com/dashboard/account/tokens
+#   SUPABASE_PROJECT_ID     identifiant du projet (le « xxxxxxxx » de https://xxxxxxxx.supabase.co)
+#   SUPABASE_DB_PASSWORD    mot de passe de la base (Project Settings → Database)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Simulation : afficher les migrations sans les appliquer'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+# Jamais deux envois en parallèle, et on n'annule jamais un envoi en cours
+concurrency:
+  group: supabase-migrations
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Tests SQL (RLS, contraintes, audit)
+        run: npm run test:sql
+
+  deploy:
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Environnement GitHub « production » : on peut y exiger une validation manuelle
+    # (Settings → Environments → production → Required reviewers)
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+      SUPABASE_YES: '1'
+      DO_NOT_TRACK: '1'
+      SUPABASE_TELEMETRY_DISABLED: '1'
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Vérifier les secrets
+        run: |
+          missing=0
+          for v in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Secret $v manquant"; missing=1; fi
+          done
+          [ "$missing" = 0 ] || exit 1
+          if ! printf '%s' "$SUPABASE_PROJECT_ID" | grep -Eq '^[a-z0-9]{20}$'; then
+            echo "::error::SUPABASE_PROJECT_ID doit être l'identifiant du projet (20 caractères), pas l'URL"
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Relier le projet
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+
+      - name: Migrations à appliquer
+        run: supabase db push --remote --dry-run --skip-vault
+
+      - name: Appliquer
+        if: env.DRY_RUN != 'true'
+        run: supabase db push --remote --skip-vault

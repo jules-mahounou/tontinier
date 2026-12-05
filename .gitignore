@@ -37,3 +37,8 @@ next-env.d.ts
 
 # outils locaux
 .claude/
+
+# Supabase CLI (fichiers locaux)
+supabase/.temp/
+supabase/.branches/
+supabase/.env
