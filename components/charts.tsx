@@ -468,7 +468,7 @@ export function DumbbellCard({
 
 /* ── 6. Barres horizontales : retards en francs ── */
 
-export function LateBarsCard({ rows }: { rows: { id: string; label: string; amount: number; days: number }[] }) {
+export function LateBarsCard({ rows, more = 0 }: { rows: { id: string; label: string; amount: number; days: number }[]; more?: number }) {
   const max = Math.max(...rows.map((r) => r.amount), 1);
   const total = rows.reduce((s, r) => s + r.amount, 0);
   return (
@@ -492,6 +492,11 @@ export function LateBarsCard({ rows }: { rows: { id: string; label: string; amou
             </li>
           ))}
         </ul>
+      )}
+      {more > 0 && (
+        <Link href="/carnet/clients?filtre=retard" className="mt-3 block text-center text-sm font-semibold text-primary">
+          Voir les {plural(more, 'autre')} en retard
+        </Link>
       )}
     </ChartCard>
   );

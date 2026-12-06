@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import type { Client, Payment, Payout } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { DetailSkeleton } from '@/components/skeleton';
+import { ListSearch, LoadMore, matches, usePaged } from '@/components/list-tools';
 
 type Sheet = 'modifier' | 'autre' | 'remise' | null;
 
@@ -396,7 +397,7 @@ const HISTORY_STEP = 20;
 function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[] }) {
   const { user } = useAuth();
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [limit, setLimit] = useState(HISTORY_STEP);
+  const [query, setQuery] = useState('');
 
   const items = useMemo(
     () =>
@@ -416,9 +417,14 @@ function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[]
     return m;
   }, [items]);
 
+  const filtered = items.filter((it) =>
+    matches(query, formatDayShort(it.day), it.day, it.note, String(it.amount), it.kind === 'out' ? 'remise' : 'versement', it.deleted ? 'annulé' : '')
+  );
+  const page = usePaged(filtered, HISTORY_STEP, query);
+
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Aucun versement pour l’instant.</p>;
 
-  const visible = items.slice(0, limit);
+  const visible = page.visible;
   const groups: { month: string; rows: typeof visible }[] = [];
   for (const it of visible) {
     const month = it.day.slice(0, 7);
@@ -433,6 +439,8 @@ function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[]
 
   return (
     <div className="space-y-4">
+      {items.length > 8 && <ListSearch value={query} onChange={setQuery} placeholder="Date, montant, remise, annulé…" />}
+      {filtered.length === 0 && <p className="py-6 text-center text-sm text-muted-foreground">Aucune ligne ne correspond.</p>}
       {groups.map((g) => (
         <div key={g.month}>
           <div className="mb-1.5 flex items-baseline justify-between px-1">
@@ -474,11 +482,7 @@ function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[]
           </List>
         </div>
       ))}
-      {items.length > limit && (
-        <button type="button" onClick={() => setLimit(limit + HISTORY_STEP)} className="btn-soft h-11 text-sm">
-          Voir plus · {plural(items.length - limit, 'ligne')} restante{items.length - limit > 1 ? 's' : ''}
-        </button>
-      )}
+      <LoadMore remaining={page.remaining} onMore={page.more} />
     </div>
   );
 }

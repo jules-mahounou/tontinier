@@ -172,7 +172,7 @@ export default function TableauDeBord() {
           {dumbbellRows.length > 0 && <DumbbellCard rows={dumbbellRows} />}
 
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-            <LateBarsCard rows={lateRows} />
+            <LateBarsCard rows={lateRows} more={Math.max(0, o.late.length - lateRows.length)} />
             <FundsCard collected={funds.collected} paidOut={funds.paidOut} commissions={funds.commissions} held={funds.held} />
           </div>
         </div>

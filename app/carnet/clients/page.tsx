@@ -13,6 +13,7 @@ import { openNewClient } from '@/components/app-actions';
 import { Avatar, EmptyState, List, PageHeader, PayButton, Row, StateBadge } from '@/components/carnet-ui';
 import { cn } from '@/lib/utils';
 import { ListSkeleton } from '@/components/skeleton';
+import { ListSearch, LoadMore, matches, usePaged } from '@/components/list-tools';
 
 type Filter = 'tous' | 'a_payer' | 'retard' | 'remise';
 const FILTERS: { id: Filter; label: string }[] = [
@@ -37,6 +38,7 @@ function Clients() {
   const clients = useClients(user?.id);
   const payments = usePayments(user?.id);
   const [filter, setFilter] = useState<Filter>(params.get('filtre') === 'retard' ? 'retard' : 'tous');
+  const [query, setQuery] = useState(() => (params.get('q') ?? '').slice(0, 80));
 
   const rows = useMemo(() => {
     if (!clients || !payments || !today) return null;
@@ -60,13 +62,15 @@ function Clients() {
   const visible = useMemo(
     () =>
       (rows ?? []).filter(({ s, paidToday }) => {
+        if (!matches(query, s.client.full_name, s.client.phone, s.client.note)) return false;
         if (filter === 'a_payer') return !paidToday;
         if (filter === 'retard') return s.state === 'en_retard';
         if (filter === 'remise') return s.state === 'a_remettre';
         return true;
       }),
-    [rows, filter]
+    [rows, filter, query]
   );
+  const page = usePaged(visible, 25, `${filter}|${query}`);
 
   if (!rows) return <ListSkeleton />;
 
@@ -85,6 +89,12 @@ function Clients() {
           </button>
         }
       />
+
+      {rows.length > 0 && (
+        <div className="mb-3">
+          <ListSearch value={query} onChange={setQuery} placeholder="Nom, téléphone ou note" />
+        </div>
+      )}
 
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 [scrollbar-width:none]">
         {FILTERS.map((f) => (
@@ -116,13 +126,16 @@ function Clients() {
           }
         />
       ) : visible.length === 0 ? (
-        <p className="py-10 text-center text-sm text-muted-foreground">Personne dans cette liste.</p>
+        <p className="py-10 text-center text-sm text-muted-foreground">{query ? 'Aucun client ne correspond.' : 'Personne dans cette liste.'}</p>
       ) : (
-        <List>
-          {visible.map(({ s, paidToday }) => (
-            <ClientRow key={s.client.id} s={s} paidToday={paidToday} />
-          ))}
-        </List>
+        <>
+          <List>
+            {page.visible.map(({ s, paidToday }) => (
+              <ClientRow key={s.client.id} s={s} paidToday={paidToday} />
+            ))}
+          </List>
+          <LoadMore remaining={page.remaining} onMore={page.more} unit="client" />
+        </>
       )}
     </main>
   );

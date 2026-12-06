@@ -151,9 +151,10 @@ function Results({ id, query, onPick }: { id: string; query: string; onPick: () 
         q ? normalize(c.full_name).includes(q) || (digits.length >= 2 && (c.phone ?? '').replace(/\D/g, '').includes(digits)) : !paidToday.has(c.id)
       )
       .sort((a, b) => a.full_name.localeCompare(b.full_name, 'fr'))
-      .slice(0, 30)
       .map((c) => ({ s: clientStatus(c, payments, today), paidToday: paidToday.has(c.id) }));
   }, [clients, payments, today, query]);
+  const LIMIT = 8;
+  const shown = results.slice(0, LIMIT);
 
   const name = query.trim();
 
@@ -173,7 +174,7 @@ function Results({ id, query, onPick }: { id: string; query: string; onPick: () 
         )}
         {results.length > 0 ? (
           <ul className="stack">
-            {results.map(({ s, paidToday }) => (
+            {shown.map(({ s, paidToday }) => (
               <li key={s.client.id} className="tile flex items-center gap-3 px-3 py-2.5">
                 <Link href={`/carnet/client?id=${s.client.id}`} onClick={onPick} className="flex min-w-0 flex-1 items-center gap-3">
                   <Avatar name={s.client.full_name} className="h-9 w-9 text-xs" />
@@ -193,6 +194,15 @@ function Results({ id, query, onPick }: { id: string; query: string; onPick: () 
           <p className="px-3 py-6 text-center text-sm text-muted-foreground">
             {query ? 'Aucun client ne correspond.' : clients?.length ? 'Tout le monde a payé aujourd’hui.' : 'Aucun client pour l’instant.'}
           </p>
+        )}
+        {results.length > LIMIT && (
+          <Link
+            href={query ? `/carnet/clients?q=${encodeURIComponent(query.slice(0, 80))}` : '/carnet/clients'}
+            onClick={onPick}
+            className="mt-2 block rounded-xl py-2.5 text-center text-sm font-semibold text-primary"
+          >
+            Voir les {results.length} résultats
+          </Link>
         )}
         {name.length >= 2 && (
           <button

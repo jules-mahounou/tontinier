@@ -11,6 +11,7 @@ import { formatDayLong, formatFCFA, plural } from '@/lib/format';
 import { Avatar, List, PageHeader, Row } from '@/components/carnet-ui';
 import { cn } from '@/lib/utils';
 import { HistorySkeleton } from '@/components/skeleton';
+import { ListSearch, LoadMore, matches, usePaged } from '@/components/list-tools';
 
 type Tab = 'tout' | 'versements' | 'remises';
 const TABS: { id: Tab; label: string }[] = [
@@ -38,6 +39,7 @@ export default function HistoriquePage() {
   const payouts = usePayouts(user?.id);
   const [picked, setPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('tout');
+  const [query, setQuery] = useState('');
   const day = picked ?? today;
 
   // Opérations regroupées par jour (versements annulés exclus)
@@ -58,10 +60,14 @@ export default function HistoriquePage() {
     return map;
   }, [clients, payments, payouts]);
 
-  if (!today || !clients) return <HistorySkeleton />;
-
   const ops = byDay.get(day) ?? [];
-  const shown = ops.filter((o) => (tab === 'tout' ? true : tab === 'versements' ? o.kind === 'versement' : o.kind === 'remise'));
+  const shown = ops
+    .filter((o) => (tab === 'tout' ? true : tab === 'versements' ? o.kind === 'versement' : o.kind === 'remise'))
+    .filter((o) => matches(query, o.name, o.note, String(o.amount)));
+  // Hook appelé avant tout retour anticipé (règle des hooks)
+  const page = usePaged(shown, 25, `${day}|${tab}|${query}`);
+
+  if (!today || !clients) return <HistorySkeleton />;
   const received = ops.filter((o) => o.kind === 'versement').reduce((s, o) => s + o.amount, 0);
   const given = ops.filter((o) => o.kind === 'remise').reduce((s, o) => s + o.amount, 0);
   const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i));
@@ -166,15 +172,21 @@ export default function HistoriquePage() {
         ))}
       </div>
 
+      {ops.length > 0 && (
+        <div className="mb-3">
+          <ListSearch value={query} onChange={setQuery} placeholder="Client, montant ou note" />
+        </div>
+      )}
+
       {shown.length === 0 ? (
         <div className="tile px-6 py-10 text-center">
-          <p className="font-semibold text-foreground">Aucune opération</p>
-          <p className="mt-1 text-sm text-muted-foreground">Choisissez un autre jour dans la semaine.</p>
+          <p className="font-semibold text-foreground">{query ? 'Aucun résultat' : 'Aucune opération'}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{query ? 'Essayez un autre nom ou montant.' : 'Choisissez un autre jour dans la semaine.'}</p>
         </div>
       ) : (
         <>
           <List>
-            {shown.map((o) => (
+            {page.visible.map((o) => (
               <Row key={o.id} href={`/carnet/client?id=${o.clientId}`}>
                 <Avatar name={o.name} />
                 <div className="min-w-0 flex-1">
@@ -191,6 +203,7 @@ export default function HistoriquePage() {
               </Row>
             ))}
           </List>
+          <LoadMore remaining={page.remaining} onMore={page.more} unit="opération" />
           <p className="mt-3 text-center text-xs text-muted-foreground">{plural(shown.length, 'opération')}</p>
         </>
       )}
