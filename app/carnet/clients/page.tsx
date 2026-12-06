@@ -70,7 +70,7 @@ function Clients() {
   if (!rows) return null;
 
   return (
-    <main>
+    <main className="mx-auto max-w-3xl">
       <PageHeader
         title="Clients"
         subtitle={plural(rows.length, 'client')}

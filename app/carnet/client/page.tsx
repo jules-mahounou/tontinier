@@ -70,6 +70,8 @@ function ClientDetail() {
     <main>
       <PageHeader title={client.full_name} subtitle={`Mise ${formatFCFA(client.daily_amount)} · cycle de ${client.cycle_days} jours`} back="/carnet/clients" />
 
+      <div className="grid gap-6 lg:grid-cols-2 lg:items-start xl:gap-8">
+      <div className="min-w-0 lg:sticky lg:top-24">
       {/* Résumé du cycle + actions : un seul bloc */}
       <div className="stack">
         <Card className="p-5">
@@ -122,11 +124,15 @@ function ClientDetail() {
         </div>
       )}
 
-      <SectionTitle title="Sa carte" />
+      </div>
+      <div className="min-w-0 [&>div:first-child]:lg:mt-0">
+      <div className="mb-2 mt-8 lg:mt-0"><h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Sa carte</h2></div>
       <CycleGrid cells={cells} />
 
       <SectionTitle title="Historique" />
       <History payments={payments} payouts={payouts ?? []} />
+      </div>
+      </div>
 
       <EditSheet open={sheet === 'modifier'} onClose={() => setSheet(null)} client={client} />
       <OtherPaymentSheet open={sheet === 'autre'} onClose={() => setSheet(null)} client={client} />

@@ -6,11 +6,14 @@ import { ArrowRight, UserRoundPen } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useClients, usePayments, usePayouts } from '@/lib/hooks';
 import { useToday } from '@/components/access-gate';
-import { commissions, overview, paidOn } from '@/lib/stats';
-import { formatDayLong, formatDayShort, formatFCFA, plural } from '@/lib/format';
-import { startOfMonth } from '@/lib/dates';
+import { overview, paidOn } from '@/lib/stats';
+import { clientGaps, collectionRate, holdings, monthToDate, rollingWindow, upcomingRecipients, weekBars } from '@/lib/analytics';
+import { formatDayLong, formatFCFA, formatFCFACompact, plural } from '@/lib/format';
 import { Avatar, Card, EmptyState, List, PageHeader, PayButton, ProgressBar, Row, SectionTitle, StateBadge } from '@/components/carnet-ui';
+import { DotMatrixCard, DumbbellCard, FundsCard, GlowCard, LateBarsCard, MarketCard, RecipientCard, WeekBarsChart } from '@/components/charts';
 import { openNewClient } from '@/components/app-actions';
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default function TableauDeBord() {
   const { user, profile } = useAuth();
@@ -20,7 +23,7 @@ export default function TableauDeBord() {
   const payouts = usePayouts(user?.id);
 
   const data = useMemo(() => {
-    if (!clients || !payments || !today) return null;
+    if (!clients || !payments || !payouts || !today) return null;
     const o = overview(clients, payments, today);
     const paidTodayIds = new Set(paidOn(clients, payments, today).map((c) => c.id));
     const byId = new Map(clients.map((c) => [c.id, c]));
@@ -30,93 +33,154 @@ export default function TableauDeBord() {
       .slice(0, 6)
       .map((p) => ({ p, c: byId.get(p.client_id) }))
       .filter((x) => x.c);
-    return { o, paidTodayIds, recent };
-  }, [clients, payments, today]);
-
-  const monthCommission = useMemo(
-    () => (payouts && today ? commissions(payouts, startOfMonth(today), today) : 0),
-    [payouts, today]
-  );
+    const gaps = clientGaps(clients, payments, today);
+    return {
+      o,
+      paidTodayIds,
+      recent,
+      month: monthToDate(payments, today),
+      rate: collectionRate(clients, payments, today),
+      funds: holdings(payments, payouts, today),
+      week: weekBars(clients, payments, today),
+      windows: {
+        '7': rollingWindow(payments, today, 7),
+        '30': rollingWindow(payments, today, 30),
+        '90': rollingWindow(payments, today, 90),
+      },
+      gaps,
+      recipients: upcomingRecipients(clients, payments, today, 7),
+    };
+  }, [clients, payments, payouts, today]);
 
   if (!data || !today) return null;
-  const { o, paidTodayIds, recent } = data;
+  const { o, paidTodayIds, recent, month, rate, funds, week, windows, gaps, recipients } = data;
   const firstName = profile?.full_name?.trim().split(/\s+/)[0];
   const profileIncomplete = profile !== null && (!profile.full_name || !profile.phone);
+
+  if (o.clientCount === 0) {
+    return (
+      <main>
+        <PageHeader title={firstName ? `Bonjour ${firstName}` : 'Bonjour'} subtitle={capitalize(formatDayLong(today))} />
+        <EmptyState
+          title="Ajoutez votre premier client"
+          text="Reportez les clients de votre carnet papier, avec les jours déjà payés dans le cycle en cours. Vos statistiques apparaîtront ici."
+          action={
+            <button type="button" onClick={() => openNewClient()} className="btn-primary">
+              Ajouter un client
+            </button>
+          }
+        />
+      </main>
+    );
+  }
+
+  const dumbbellRows = gaps
+    .filter((g) => g.expected > 0 || g.paid > 0)
+    .slice(0, 8)
+    .map((g) => ({ id: g.status.client.id, label: g.status.client.full_name, expected: g.expected, paid: g.paid, gap: g.gap }));
+  const lateRows = o.late
+    .slice(0, 6)
+    .map((s) => ({ id: s.client.id, label: s.client.full_name, amount: s.lateDays * s.client.daily_amount, days: s.lateDays }));
 
   return (
     <main>
       <PageHeader title={firstName ? `Bonjour ${firstName}` : 'Bonjour'} subtitle={capitalize(formatDayLong(today))} />
 
-      {/* Encaissé aujourd'hui (aplat orange) + semaine, mois, commissions : un seul bloc */}
-      <div className="stack">
-      <section className="rc bg-primary p-5 text-primary-foreground">
-        <p className="text-sm font-medium text-white/80">Encaissé aujourd’hui</p>
-        <p className="mt-1 text-4xl font-black tracking-tight">{formatFCFA(o.totals.today)}</p>
-        <div className="mt-4 flex items-baseline justify-between text-sm">
-          <span>
-            <b className="text-lg">{o.paidTodayCount}</b>
-            <span className="text-white/80"> / {plural(o.clientCount, 'client')} ont payé</span>
-          </span>
-          {o.late.length > 0 && <span className="text-white/80">{plural(o.late.length, 'retard')}</span>}
-        </div>
-        <ProgressBar value={o.paidTodayCount} max={o.clientCount} className="mt-2 bg-white/25 [&>div]:bg-white" />
-      </section>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] xl:gap-8">
+        {/* ── Colonne principale ── */}
+        <div className="min-w-0 space-y-3">
+          {/* Aujourd'hui + semaine/mois/détenu : un seul bloc */}
+          <div className="stack">
+            <section className="rc bg-primary p-5 text-primary-foreground">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-sm font-medium text-white/80">Encaissé aujourd’hui</p>
+                  <p className="mt-1 text-4xl font-black tracking-tight">{formatFCFA(o.totals.today)}</p>
+                </div>
+                {o.late.length > 0 && <span className="rounded-full bg-white/20 px-2.5 py-1 text-xs font-semibold">{plural(o.late.length, 'retard')}</span>}
+              </div>
+              <div className="mt-4 text-sm">
+                <b className="text-lg">{o.paidTodayCount}</b>
+                <span className="text-white/80"> / {plural(o.clientCount, 'client')} ont payé</span>
+              </div>
+              <ProgressBar value={o.paidTodayCount} max={o.clientCount} className="mt-2 bg-white/25 [&>div]:bg-white" />
+            </section>
+            <div className="row">
+              <MiniStat label="Semaine" value={formatFCFACompact(o.totals.week)} />
+              <MiniStat label="Mois" value={formatFCFACompact(o.totals.month)} />
+              <MiniStat label="Détenu" value={formatFCFACompact(funds.held)} />
+            </div>
+          </div>
 
-      <div className="row">
-        <MiniStat label="Semaine" value={formatFCFA(o.totals.week)} />
-        <MiniStat label="Mois" value={formatFCFA(o.totals.month)} />
-        <MiniStat label="Commissions" value={formatFCFA(monthCommission)} />
-      </div>
-      </div>
-
-      {profileIncomplete && (
-        <Link href="/carnet/profil" className="rc mt-3 flex items-center gap-3 bg-primary/10 px-4 py-3 text-sm text-foreground">
-          <UserRoundPen className="h-5 w-5 shrink-0 text-primary" />
-          <span className="flex-1">Complétez votre profil : votre nom et votre téléphone apparaîtront sur les reçus de vos clients.</span>
-          <ArrowRight className="h-4 w-4 text-primary" />
-        </Link>
-      )}
-
-      {o.clientCount === 0 ? (
-        <div className="mt-8">
-          <EmptyState
-            title="Ajoutez votre premier client"
-            text="Reportez les clients de votre carnet papier, avec ce qu’ils ont déjà versé dans le cycle en cours."
-            action={
-              <button type="button" onClick={() => openNewClient()} className="btn-primary">
-                Ajouter un client
-              </button>
-            }
-          />
-        </div>
-      ) : (
-        <>
-          <SectionTitle title="Remises à prévoir" count={o.payoutsSoon.length} />
-          {o.payoutsSoon.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Aucun cycle ne se termine dans les 3 prochains jours.</p>
-          ) : (
-            <List>
-              {o.payoutsSoon.slice(0, 5).map((s) => (
-                <Row key={s.client.id} href={`/carnet/client?id=${s.client.id}`}>
-                  <Avatar name={s.client.full_name} />
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold text-foreground">{s.client.full_name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {s.daysToEnd < 0
-                        ? 'Cycle terminé'
-                        : s.daysToEnd === 0
-                          ? 'Fin du cycle aujourd’hui'
-                          : `Fin le ${formatDayShort(s.cycleEnd)}`}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-bold text-foreground">{formatFCFA(s.payoutDue)}</p>
-                    <p className="text-[11px] text-muted-foreground">à remettre</p>
-                  </div>
-                </Row>
-              ))}
-            </List>
+          {profileIncomplete && (
+            <Link href="/carnet/profil" className="rc flex items-center gap-3 bg-primary/10 px-4 py-3 text-sm text-foreground">
+              <UserRoundPen className="h-5 w-5 shrink-0 text-primary" />
+              <span className="flex-1">Complétez votre profil : votre nom et votre téléphone apparaîtront sur les reçus de vos clients.</span>
+              <ArrowRight className="h-4 w-4 text-primary" />
+            </Link>
           )}
+
+          {/* Récipiendaires : ici sur téléphone/tablette, dans la colonne de droite sur ordinateur */}
+          <div className="lg:hidden">
+            <Recipients recipients={recipients} />
+          </div>
+
+          <SectionTitle title="Statistiques" />
+          <MarketCard
+            title="Encaissé ce mois"
+            value={formatFCFA(month.total)}
+            delta={month.delta}
+            deltaLabel="par rapport au mois dernier à la même date."
+            series={month.current.map((p, i, all) => {
+              // Moyenne sur 3 jours : une courbe lisible plutôt que des pics quotidiens
+              const win = all.slice(Math.max(0, i - 2), i + 1);
+              return win.reduce((t, x) => t + x.amount, 0) / win.length;
+            })}
+            footnote="Pas encore de mois précédent pour comparer."
+          />
+
+          <div className="grid grid-cols-2 gap-3">
+            <GlowCard
+              label="Taux de collecte"
+              tag="Ce mois"
+              value={rate.rate === null ? '—' : `${rate.rate} %`}
+              caption={`${formatFCFACompact(rate.collected)} sur ${formatFCFACompact(rate.expected)} attendus`}
+              series={rate.series.map((x) => x.rate)}
+            />
+            <GlowCard
+              label="Fonds détenus"
+              tag="30 jours"
+              tone="white"
+              value={formatFCFACompact(funds.held)}
+              caption="Reçu moins remis aux clients"
+              series={funds.series.map((p) => p.amount)}
+            />
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <WeekBarsChart bars={week} />
+            <DotMatrixCard
+              windows={{
+                '7': { points: windows['7'].current, total: windows['7'].total, delta: windows['7'].delta },
+                '30': { points: windows['30'].current, total: windows['30'].total, delta: windows['30'].delta },
+                '90': { points: windows['90'].current, total: windows['90'].total, delta: windows['90'].delta },
+              }}
+            />
+          </div>
+
+          {dumbbellRows.length > 0 && <DumbbellCard rows={dumbbellRows} />}
+
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            <LateBarsCard rows={lateRows} />
+            <FundsCard collected={funds.collected} paidOut={funds.paidOut} commissions={funds.commissions} held={funds.held} />
+          </div>
+        </div>
+
+        {/* ── Colonne de droite (ordinateur) / suite (téléphone) : les actions du jour ── */}
+        <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+          <div className="hidden lg:block">
+            <Recipients recipients={recipients} vertical />
+          </div>
 
           <SectionTitle
             title="En retard"
@@ -155,21 +219,39 @@ export default function TableauDeBord() {
               ))}
             </List>
           )}
-        </>
-      )}
+        </aside>
+      </div>
     </main>
   );
 }
 
-const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+function Recipients({ recipients, vertical }: { recipients: ReturnType<typeof upcomingRecipients>; vertical?: boolean }) {
+  return (
+    <>
+      <SectionTitle title="Prochains récipiendaires" count={recipients.length} />
+      {recipients.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Aucun cycle ne se termine dans les 7 prochains jours.</p>
+      ) : vertical ? (
+        <div className="grid gap-3">
+          {recipients.slice(0, 4).map((s) => (
+            <RecipientCard key={s.client.id} s={s} />
+          ))}
+        </div>
+      ) : (
+        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 md:grid-cols-3">
+          {recipients.map((s) => (
+            <RecipientCard key={s.client.id} s={s} />
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
 
-function MiniStat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function MiniStat({ label, value }: { label: string; value: string }) {
   return (
     <Card className="px-3 py-3">
-      <p className="text-[11px] font-medium text-muted-foreground">
-        {label}
-        {hint && <span className="opacity-70"> · {hint}</span>}
-      </p>
+      <p className="text-[11px] font-medium text-muted-foreground">{label}</p>
       <p className="mt-0.5 truncate text-sm font-bold text-foreground">{value}</p>
     </Card>
   );

@@ -16,7 +16,7 @@ export default function ProfilPage() {
   const { user, profile } = useAuth();
   if (!user) return null;
   return (
-    <main>
+    <main className="mx-auto max-w-2xl">
       <PageHeader title="Profil" subtitle={user.email} />
       <ProfileForm key={profile?.updated_at ?? 'vide'} userId={user.id} profile={profile} />
       <SyncSection />

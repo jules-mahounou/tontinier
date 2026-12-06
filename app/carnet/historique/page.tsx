@@ -70,6 +70,8 @@ export default function HistoriquePage() {
     <main>
       <PageHeader title="Historique" subtitle="Les opérations d’une journée" />
 
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start xl:gap-8">
+      <div className="min-w-0 lg:sticky lg:top-24">
       <div className="stack">
         {/* Semaine : bande sombre, jour choisi dans un rond blanc */}
         <section className="rc bg-neutral-950 px-3 pb-4 pt-3 text-white dark:bg-white/[0.07]">
@@ -142,7 +144,9 @@ export default function HistoriquePage() {
         </div>
       </div>
 
-      <p className="mb-3 mt-6 text-sm font-semibold text-foreground first-letter:uppercase">{formatDayLong(day)}</p>
+      </div>
+      <div className="min-w-0">
+      <p className="mb-3 mt-6 text-sm font-semibold text-foreground first-letter:uppercase lg:mt-0">{formatDayLong(day)}</p>
 
       {/* Onglets */}
       <div className="row mb-4" role="tablist">
@@ -189,6 +193,8 @@ export default function HistoriquePage() {
           <p className="mt-3 text-center text-xs text-muted-foreground">{plural(shown.length, 'opération')}</p>
         </>
       )}
+      </div>
+      </div>
     </main>
   );
 }
