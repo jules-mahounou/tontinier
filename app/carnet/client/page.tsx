@@ -3,7 +3,7 @@
 import { Suspense, useMemo, useState, type FormEvent } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Archive, HandCoins, Pencil, Phone, Plus } from 'lucide-react';
+import { Archive, ChevronLeft, ChevronRight, HandCoins, Pencil, Phone, Plus } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useClient, useClientPayments, useClientPayouts } from '@/lib/hooks';
 import { useToday } from '@/components/access-gate';
@@ -128,7 +128,7 @@ function ClientDetail() {
       </div>
       <div className="min-w-0 [&>div:first-child]:lg:mt-0">
       <div className="mb-2 mt-8 lg:mt-0"><h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">Sa carte</h2></div>
-      <CycleGrid cells={cells} />
+      <CycleGrid key={client.id} cells={cells} />
 
       <SectionTitle title="Historique" />
       <History payments={payments} payouts={payouts ?? []} />
@@ -301,16 +301,46 @@ function PayoutSheet({ open, onClose, client, status }: { open: boolean; onClose
 
 /* ── La carte du cycle : point orange sur les jours payés ── */
 
+const PAGE = 31;
+
+/** La carte par pages de 31 cases (un cycle d'un an = 12 pages), ouverte sur la page du jour. */
 function CycleGrid({ cells }: { cells: CycleCell[] }) {
+  const pages = Math.max(1, Math.ceil(cells.length / PAGE));
+  const todayIndex = cells.findIndex((c) => c.state === 'today');
+  const lastPaid = cells.reduce((last, c, i) => (c.state === 'paid' ? i : last), -1);
+  const focus = todayIndex >= 0 ? todayIndex : Math.max(lastPaid, 0);
+  const [page, setPage] = useState(Math.floor(focus / PAGE));
+  const shown = cells.slice(page * PAGE, page * PAGE + PAGE);
+  const paidCount = cells.filter((c) => c.state === 'paid').length;
+
   return (
     <Card className="p-4">
+      {pages > 1 && (
+        <div className="mb-3 flex items-center justify-between">
+          <button type="button" aria-label="Cases précédentes" disabled={page === 0} onClick={() => setPage(page - 1)} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground disabled:opacity-30" style={{ background: 'var(--field)' }}>
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          <div className="text-center">
+            <p className="text-sm font-semibold text-foreground">
+              Mises {page * PAGE + 1} à {page * PAGE + shown.length}
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              {formatDayShort(shown[0].day)} → {formatDayShort(shown[shown.length - 1].day)} · page {page + 1}/{pages}
+            </p>
+          </div>
+          <button type="button" aria-label="Cases suivantes" disabled={page >= pages - 1} onClick={() => setPage(page + 1)} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground disabled:opacity-30" style={{ background: 'var(--field)' }}>
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-7 gap-y-1.5">
-        {cells.map((c) => (
+        {shown.map((c) => (
           <div key={c.n} className="flex justify-center">
             <div
               title={`Mise ${c.n} · ${formatDayShort(c.day)}`}
               className={cn(
                 'relative flex h-10 w-10 items-center justify-center rounded-full text-sm',
+                c.n > 99 && 'text-xs',
                 c.state === 'paid' && 'bg-primary/[0.08] font-semibold text-foreground',
                 c.state === 'late' && 'font-semibold text-destructive',
                 c.state === 'today' && 'font-bold text-primary ring-2 ring-inset ring-primary/60',
@@ -324,10 +354,27 @@ function CycleGrid({ cells }: { cells: CycleCell[] }) {
           </div>
         ))}
       </div>
-      <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+      {pages > 1 && (
+        // Vue d'ensemble : une barre par page, remplie selon les cases payées
+        <div className="mt-4 flex gap-1" aria-hidden>
+          {Array.from({ length: pages }, (_, i) => {
+            const slice = cells.slice(i * PAGE, i * PAGE + PAGE);
+            const ratio = slice.filter((c) => c.state === 'paid').length / slice.length;
+            return (
+              <button key={i} type="button" tabIndex={-1} onClick={() => setPage(i)} className={cn('h-1.5 flex-1 overflow-hidden rounded-full', i === page && 'ring-2 ring-primary/40 ring-offset-1 ring-offset-background')} style={{ background: 'var(--field)' }}>
+                <span className="block h-full rounded-full bg-primary" style={{ width: `${ratio * 100}%` }} />
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
         <Legend dot="bg-primary" label="Payée" />
         <Legend dot="bg-destructive/60" label="En retard" />
         <Legend dot="ring-2 ring-primary/60" label="Aujourd’hui" />
+        <span className="ml-auto font-medium text-foreground">
+          {paidCount}/{cells.length}
+        </span>
       </div>
     </Card>
   );
@@ -343,52 +390,95 @@ function Legend({ dot, label }: { dot: string; label: string }) {
 
 /* ── Historique des versements et remises ── */
 
+const HISTORY_STEP = 20;
+
+/** Historique groupé par mois, 20 lignes à la fois (« Voir plus »). */
 function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[] }) {
   const { user } = useAuth();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [limit, setLimit] = useState(HISTORY_STEP);
 
-  const items = [
-    ...payments.map((p) => ({ kind: 'pay' as const, id: p.id, day: p.paid_on, at: p.created_at, amount: p.amount, note: p.note, deleted: !!p.deleted_at })),
-    ...payouts
-      .filter((p) => !p.deleted_at)
-      .map((p) => ({ kind: 'out' as const, id: p.id, day: p.paid_on, at: p.created_at, amount: p.amount, note: `Commission ${formatFCFA(p.commission)}`, deleted: false })),
-  ].sort((a, b) => b.day.localeCompare(a.day) || b.at.localeCompare(a.at));
+  const items = useMemo(
+    () =>
+      [
+        ...payments.map((p) => ({ kind: 'pay' as const, id: p.id, day: p.paid_on, at: p.created_at, amount: p.amount, note: p.note, deleted: !!p.deleted_at })),
+        ...payouts
+          .filter((p) => !p.deleted_at)
+          .map((p) => ({ kind: 'out' as const, id: p.id, day: p.paid_on, at: p.created_at, amount: p.amount, note: `Commission ${formatFCFA(p.commission)}`, deleted: false })),
+      ].sort((a, b) => b.day.localeCompare(a.day) || b.at.localeCompare(a.at)),
+    [payments, payouts]
+  );
+
+  // Total versé par mois (sur tout l'historique, pas seulement les lignes affichées)
+  const monthTotals = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const it of items) if (it.kind === 'pay' && !it.deleted) m.set(it.day.slice(0, 7), (m.get(it.day.slice(0, 7)) ?? 0) + it.amount);
+    return m;
+  }, [items]);
 
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Aucun versement pour l’instant.</p>;
 
+  const visible = items.slice(0, limit);
+  const groups: { month: string; rows: typeof visible }[] = [];
+  for (const it of visible) {
+    const month = it.day.slice(0, 7);
+    const g = groups[groups.length - 1];
+    if (g && g.month === month) g.rows.push(it);
+    else groups.push({ month, rows: [it] });
+  }
+  const monthLabel = (m: string) => {
+    const t = new Date(`${m}-15T12:00:00`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' });
+    return t.charAt(0).toUpperCase() + t.slice(1);
+  };
+
   return (
-    <List>
-      {items.slice(0, 60).map((it) => (
-        <Row key={it.id} className={cn(it.deleted && 'opacity-50')}>
-          <div className="min-w-0 flex-1">
-            <p className={cn('font-semibold text-foreground', it.deleted && 'line-through')}>
-              {it.kind === 'out' ? 'Remise' : 'Versement'} · {formatDayShort(it.day)}
-            </p>
-            {(it.note || it.deleted) && <p className="truncate text-xs text-muted-foreground">{it.deleted ? 'Annulé' : it.note}</p>}
+    <div className="space-y-4">
+      {groups.map((g) => (
+        <div key={g.month}>
+          <div className="mb-1.5 flex items-baseline justify-between px-1">
+            <p className="text-xs font-semibold text-foreground">{monthLabel(g.month)}</p>
+            <p className="text-xs text-muted-foreground">{formatFCFA(monthTotals.get(g.month) ?? 0)} versés</p>
           </div>
-          <p className={cn('font-bold', it.kind === 'out' ? 'text-foreground' : 'text-primary', it.deleted && 'line-through')}>
-            {it.kind === 'out' ? '−' : '+'} {formatFCFA(it.amount)}
-          </p>
-          {it.kind === 'pay' && !it.deleted && user &&
-            (confirmId === it.id ? (
-              <button
-                type="button"
-                onClick={() => {
-                  void cancelPayment(user.id, it.id);
-                  setConfirmId(null);
-                  toast('Versement annulé');
-                }}
-                className="rounded-lg bg-destructive px-2.5 py-1.5 text-xs font-bold text-destructive-foreground"
-              >
-                Confirmer
-              </button>
-            ) : (
-              <button type="button" onClick={() => setConfirmId(it.id)} className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground">
-                Annuler
-              </button>
+          <List>
+            {g.rows.map((it) => (
+              <Row key={it.id} className={cn(it.deleted && 'opacity-50')}>
+                <div className="min-w-0 flex-1">
+                  <p className={cn('font-semibold text-foreground', it.deleted && 'line-through')}>
+                    {it.kind === 'out' ? 'Remise' : 'Versement'} · {formatDayShort(it.day)}
+                  </p>
+                  {(it.note || it.deleted) && <p className="truncate text-xs text-muted-foreground">{it.deleted ? 'Annulé' : it.note}</p>}
+                </div>
+                <p className={cn('font-bold', it.kind === 'out' ? 'text-foreground' : 'text-primary', it.deleted && 'line-through')}>
+                  {it.kind === 'out' ? '−' : '+'} {formatFCFA(it.amount)}
+                </p>
+                {it.kind === 'pay' && !it.deleted && user &&
+                  (confirmId === it.id ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void cancelPayment(user.id, it.id);
+                        setConfirmId(null);
+                        toast('Versement annulé');
+                      }}
+                      className="rounded-lg bg-destructive px-2.5 py-1.5 text-xs font-bold text-destructive-foreground"
+                    >
+                      Confirmer
+                    </button>
+                  ) : (
+                    <button type="button" onClick={() => setConfirmId(it.id)} className="rounded-lg px-2 py-1.5 text-xs font-medium text-muted-foreground">
+                      Annuler
+                    </button>
+                  ))}
+              </Row>
             ))}
-        </Row>
+          </List>
+        </div>
       ))}
-    </List>
+      {items.length > limit && (
+        <button type="button" onClick={() => setLimit(limit + HISTORY_STEP)} className="btn-soft h-11 text-sm">
+          Voir plus · {plural(items.length - limit, 'ligne')} restante{items.length - limit > 1 ? 's' : ''}
+        </button>
+      )}
+    </div>
   );
 }
