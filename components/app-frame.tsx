@@ -34,7 +34,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <Sidebar />
         {/* Bande orange fixe (téléphone) ; elle dépasse sous l'en-tête pour former ses coins arrondis */}
         <div aria-hidden className="fixed inset-x-0 top-0 z-30 h-[calc(env(safe-area-inset-top)+0.75rem+28px)] bg-primary md:hidden" />
-        <div className="relative min-h-[100dvh] pt-[calc(env(safe-area-inset-top)+0.75rem)] md:min-h-0 md:min-w-0 md:flex-1 md:py-3 md:pt-3">
+        <div className="relative min-h-[100dvh] pt-[calc(env(safe-area-inset-top)+0.75rem)] md:min-h-0 md:min-w-0 md:flex-1 md:pt-0">
           <div className="min-h-[calc(100dvh-env(safe-area-inset-top)-0.75rem)] bg-background pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:h-full md:min-h-0 md:overflow-y-auto md:overscroll-contain md:rounded-l-[28px] md:pb-12">
             <TopBar />
             <div className="mx-auto w-full max-w-2xl px-4 md:max-w-none md:px-6 lg:px-8 2xl:max-w-[88rem]">{children}</div>
