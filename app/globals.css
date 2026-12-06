@@ -301,3 +301,20 @@ input[type='search']::-webkit-search-decoration {
     opacity: 0.45;
   }
 }
+
+/* Reçu : tient sur une page A4 à l'impression */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .receipt {
+    break-inside: avoid;
+  }
+}

@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 const PAGE = 31;
 
 /** La carte par pages de 31 cases (un cycle d'un an = 12 pages), ouverte sur la page du jour. */
-export function CycleGrid({ cells, className = 'p-4' }: { cells: CycleCell[]; className?: string }) {
+export function CycleGrid({ cells, className = 'p-4', compact = false }: { cells: CycleCell[]; className?: string; compact?: boolean }) {
   const pages = Math.max(1, Math.ceil(cells.length / PAGE));
   const todayIndex = cells.findIndex((c) => c.state === 'today');
   const lastPaid = cells.reduce((last, c, i) => (c.state === 'paid' ? i : last), -1);
@@ -40,14 +40,15 @@ export function CycleGrid({ cells, className = 'p-4' }: { cells: CycleCell[]; cl
           </button>
         </div>
       )}
-      <div className="grid grid-cols-7 gap-y-1.5">
+      <div className={cn('grid grid-cols-7', compact ? 'gap-y-1' : 'gap-y-1.5')}>
         {shown.map((c) => (
           <div key={c.n} className="flex justify-center">
             <div
               title={`Mise ${c.n} · ${formatDayShort(c.day)}`}
               className={cn(
-                'relative flex h-10 w-10 items-center justify-center rounded-full text-sm',
-                c.n > 99 && 'text-xs',
+                'relative flex items-center justify-center rounded-full',
+                compact ? 'h-8 w-8 text-xs' : 'h-10 w-10 text-sm',
+                c.n > 99 && (compact ? 'text-[10px]' : 'text-xs'),
                 c.state === 'paid' && 'bg-primary/[0.08] font-semibold text-foreground',
                 c.state === 'late' && 'font-semibold text-destructive',
                 c.state === 'today' && 'font-bold text-primary ring-2 ring-inset ring-primary/60',
@@ -75,7 +76,7 @@ export function CycleGrid({ cells, className = 'p-4' }: { cells: CycleCell[]; cl
           })}
         </div>
       )}
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+      <div className={cn('flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground', compact ? 'mt-2' : 'mt-4')}>
         <Legend dot="bg-primary" label="Payée" />
         <Legend dot="bg-destructive/60" label="En retard" />
         <Legend dot="ring-2 ring-primary/60" label="Aujourd’hui" />

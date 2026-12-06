@@ -8,7 +8,7 @@ import { parseReceipt, type ReceiptData } from '@/lib/receipt-data';
 import { TOKEN_RE } from '@/lib/receipts';
 import { clientStatus, cycleCard, type ClientStatus } from '@/lib/stats';
 import { addDays } from '@/lib/dates';
-import { formatDayLong, formatDayShort, formatFCFA, plural } from '@/lib/format';
+import { formatDayShort, formatFCFA, formatFCFACompact, plural } from '@/lib/format';
 import { isUuid } from '@/lib/validation';
 import { CycleGrid } from '@/components/cycle-card';
 import { LogoMark } from '@/components/logo';
@@ -97,91 +97,63 @@ function Receipt({ data }: { data: ReceiptData }) {
 
   return (
     <Shell brand={brand}>
-      <div ref={ref} className="bg-background pb-2 print:pb-0">
-        {/* En-tête du reçu (repris dans l'image enregistrée) */}
-        <div className="flex items-center gap-3 px-1 pb-5 pt-2">
-          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary">
-            <LogoMark tone="white" className="h-7" />
+      <div ref={ref} className="receipt bg-background">
+        {/* En-tête : le tontinier et le client sur une ligne */}
+        <div className="flex items-center gap-3 pb-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary">
+            <LogoMark tone="white" className="h-6" />
           </span>
-          <div className="min-w-0">
-            <p className="truncate text-lg font-black tracking-tight text-foreground">{brand}</p>
-            <p className="truncate text-sm text-muted-foreground">
-              {collector.business_name && collector.full_name ? collector.full_name : 'Tontine'}
-              {place && ` · ${place}`}
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-black tracking-tight text-foreground">{brand}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              {[collector.business_name ? collector.full_name : null, place].filter(Boolean).join(' · ') || 'Reçu de tontine'}
             </p>
           </div>
+          <p className="shrink-0 text-right text-[11px] leading-tight text-muted-foreground">
+            Reçu du
+            <br />
+            <span className="font-semibold text-foreground">{formatDayShort(payment?.paid_on ?? today)}</span>
+          </p>
         </div>
 
-        <div className="stack">
-          {/* Le versement */}
-          {payment ? (
-            <div className="tile p-5">
-              <p className="text-sm text-muted-foreground">Versement reçu</p>
-              <p className="mt-1 text-4xl font-black tracking-tight text-primary">{formatFCFA(payment.amount)}</p>
-              <p className="mt-1 text-sm text-foreground">
-                {formatDayLong(payment.paid_on)}
-                {payment.amount % client.daily_amount === 0 && payment.amount > client.daily_amount && (
-                  <span className="text-muted-foreground"> · {plural(payment.amount / client.daily_amount, 'mise')}</span>
-                )}
-              </p>
+        {/* Versement + état du cycle : un seul bloc */}
+        <div className="tile p-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-bold text-foreground">{client.full_name}</p>
+              <p className="text-xs text-muted-foreground">Mise {formatFCFA(client.daily_amount)} / jour</p>
             </div>
-          ) : (
-            <div className="tile p-5">
-              <p className="text-sm text-muted-foreground">État de la carte au</p>
-              <p className="mt-1 text-2xl font-black tracking-tight text-foreground">{formatDayLong(today)}</p>
-            </div>
-          )}
-
-          {/* Le client et son cycle */}
-          <div className="tile p-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-lg font-bold text-foreground">{client.full_name}</p>
-                <p className="text-sm text-muted-foreground">Mise de {formatFCFA(client.daily_amount)} par jour</p>
-              </div>
-              <StateLabel s={s} />
-            </div>
-            <p className="mt-5 text-3xl font-black tracking-tight text-foreground">{formatFCFA(s.paidInCycle)}</p>
-            <p className="text-sm text-muted-foreground">versés sur {formatFCFA(target)}</p>
-            <div className="mt-4 h-2 overflow-hidden rounded-full" style={{ background: 'var(--field)' }}>
-              <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (s.paidDays / client.cycle_days) * 100)}%` }} />
-            </div>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-xs">
-              <Fact label="Mises" value={`${Math.min(s.paidDays, client.cycle_days)}/${client.cycle_days}`} />
-              <Fact label="Début" value={formatDayShort(client.cycle_start)} />
-              <Fact label="Fin" value={formatDayShort(addDays(client.cycle_start, client.cycle_days - 1))} />
-            </div>
-            {s.paidInCycle > 0 && (
-              <p className="mt-4 text-xs text-muted-foreground">
-                En fin de cycle : {formatFCFA(s.payoutDue)} à recevoir (commission du tontinier : {formatFCFA(s.commission)}, une mise).
-              </p>
-            )}
+            <StateLabel s={s} />
           </div>
+          {payment && (
+            <p className="mt-3 text-xs text-muted-foreground">
+              Versement reçu{' '}
+              <span className="text-2xl font-black tracking-tight text-primary">{formatFCFA(payment.amount)}</span>
+              {payment.amount % client.daily_amount === 0 && payment.amount > client.daily_amount && ` · ${plural(payment.amount / client.daily_amount, 'mise')}`}
+            </p>
+          )}
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full" style={{ background: 'var(--field)' }}>
+            <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, (s.paidDays / client.cycle_days) * 100)}%` }} />
+          </div>
+          <div className="mt-2 grid grid-cols-3 gap-2 text-[11px] leading-tight">
+            <Fact label={`Versé sur ${formatFCFACompact(target)}`} value={formatFCFA(s.paidInCycle)} />
+            <Fact label="Mises" value={`${Math.min(s.paidDays, client.cycle_days)} / ${client.cycle_days}`} />
+            <Fact label="Cycle" value={`${formatDayShort(client.cycle_start)} → ${formatDayShort(addDays(client.cycle_start, client.cycle_days - 1))}`} />
+          </div>
+          {s.paidInCycle > 0 && (
+            <p className="mt-2 text-[11px] text-muted-foreground">
+              En fin de cycle : <b className="text-foreground">{formatFCFA(s.payoutDue)}</b> à recevoir (commission {formatFCFA(s.commission)})
+              {payouts[0] && ` · dernière remise ${formatFCFA(payouts[0].amount)} le ${formatDayShort(payouts[0].paid_on)}`}
+            </p>
+          )}
         </div>
 
-        <h2 className="mb-2 mt-6 text-sm font-bold uppercase tracking-wider text-muted-foreground">Votre carte</h2>
-        <CycleGrid key={cells.length} cells={cells} />
-
-        {payouts.length > 0 && (
-          <>
-            <h2 className="mb-2 mt-6 text-sm font-bold uppercase tracking-wider text-muted-foreground">Vos dernières remises</h2>
-            <div className="stack">
-              {payouts.map((o, i) => (
-                <div key={i} className="tile flex items-center justify-between gap-3 px-4 py-3">
-                  <span className="text-sm text-foreground">{formatDayLong(o.paid_on)}</span>
-                  <span className="text-sm font-bold text-foreground">{formatFCFA(o.amount)}</span>
-                </div>
-              ))}
-            </div>
-          </>
-        )}
+        <CycleGrid key={cells.length} cells={cells} compact className="mt-2 p-3" />
 
         <Mentions data={data} />
 
-        <p className="mt-6 text-center text-[11px] leading-relaxed text-muted-foreground">
-          Reçu établi le {formatDayLong(today)} à partir du carnet de votre tontinier.
-          <br />
-          Gardez-le : il fait foi de vos versements enregistrés.
+        <p className="mt-3 text-center text-[10px] leading-snug text-muted-foreground">
+          Établi le {formatDayShort(today)} d’après le carnet de votre tontinier · fait foi des versements enregistrés.
         </p>
       </div>
 
@@ -213,9 +185,9 @@ function StateLabel({ s }: { s: ClientStatus }) {
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl px-3 py-2" style={{ background: 'var(--field)' }}>
-      <p className="text-muted-foreground">{label}</p>
-      <p className="font-semibold text-foreground">{value}</p>
+    <div className="min-w-0 rounded-lg px-2 py-1.5" style={{ background: 'var(--field)' }}>
+      <p className="truncate text-muted-foreground">{label}</p>
+      <p className="truncate font-semibold text-foreground">{value}</p>
     </div>
   );
 }
@@ -232,24 +204,23 @@ function Mentions({ data }: { data: ReceiptData }) {
   if (!c.receipt_note && lines.length === 0) return null;
 
   return (
-    <>
-      <h2 className="mb-2 mt-6 text-sm font-bold uppercase tracking-wider text-muted-foreground">Votre tontinier</h2>
-      <div className="tile space-y-3 p-5">
-        {c.receipt_note && <p className="whitespace-pre-line text-sm text-foreground">{c.receipt_note}</p>}
+    <div className="tile mt-2 p-3 text-xs">
+      {c.receipt_note && <p className="mb-2 whitespace-pre-line text-foreground">{c.receipt_note}</p>}
+      <div className="grid gap-y-1.5">
         {lines.map((l) => (
-          <p key={l.text} className="flex items-start gap-2.5 text-sm text-foreground">
-            <l.icon className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+          <p key={l.text} className="flex min-w-0 items-center gap-1.5 text-foreground">
+            <l.icon className="h-3.5 w-3.5 shrink-0 text-primary" />
             {l.href ? (
-              <a href={l.href} rel="noopener noreferrer" className="font-medium underline-offset-2 hover:underline">
+              <a href={l.href} rel="noopener noreferrer" className="truncate font-medium">
                 {l.text}
               </a>
             ) : (
-              <span>{l.text}</span>
+              <span className="truncate">{l.text}</span>
             )}
           </p>
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -311,7 +282,7 @@ function Actions({ target, fileName }: { target: React.RefObject<HTMLDivElement 
   };
 
   return (
-    <div className="mt-6 print:hidden">
+    <div className="mt-4 print:hidden">
       <button type="button" onClick={saveImage} disabled={busy} className="btn-primary h-14 text-base">
         {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}
         Enregistrer l’image
