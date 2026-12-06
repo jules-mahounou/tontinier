@@ -76,10 +76,10 @@ async function pushTable(collectorId: string, table: SyncedTable): Promise<numbe
 async function pushProfile(collectorId: string): Promise<number> {
   const local = await db.profiles.get(collectorId);
   if (!local || local.synced === 1) return 0;
+  // upsert : crée le profil s'il manque (compte créé avant le trigger d'inscription)
   const { error } = await supabase
     .from('profiles')
-    .update({ full_name: local.full_name, phone: local.phone, updated_at: local.updated_at })
-    .eq('id', collectorId);
+    .upsert({ id: collectorId, full_name: local.full_name, phone: local.phone, updated_at: local.updated_at }, { onConflict: 'id' });
   if (error) throw new Error(`Envoi du profil : ${error.message}`);
   const cur = await db.profiles.get(collectorId);
   if (cur && cur.updated_at === local.updated_at) await db.profiles.update(collectorId, { synced: 1 });

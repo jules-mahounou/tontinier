@@ -142,6 +142,18 @@ assert.deepEqual(p3, { full_name: 'Awa', phone: '+229 01 97 00 00 00' });
 assert.equal(p4.phone, null);
 console.log('✓ inscription : nom et téléphone copiés, téléphone invalide ignoré');
 
+// --- Profils manquants : un compte créé sans trigger reçoit son profil, les autres ne bougent pas
+const U5 = '55555555-5555-4555-8555-555555555555';
+await db.exec(`ALTER TABLE auth.users DISABLE TRIGGER on_auth_user_created`);
+await db.exec(`INSERT INTO auth.users VALUES ('${U5}','e@x.test','{"full_name":"Ancien","phone":"0197000005"}')`);
+await db.exec(`ALTER TABLE auth.users ENABLE TRIGGER on_auth_user_created`);
+assert.equal((await db.query(`SELECT count(*)::int c FROM profiles WHERE id=$1`, [U5])).rows[0].c, 0);
+const backfill = fs.readdirSync(MIG).find((f) => f.includes('backfill_profiles'));
+await db.exec(fs.readFileSync(path.join(MIG, backfill), 'utf8'));
+assert.deepEqual((await db.query(`SELECT full_name, phone FROM profiles WHERE id=$1`, [U5])).rows[0], { full_name: 'Ancien', phone: '0197000005' });
+assert.equal((await db.query(`SELECT full_name FROM profiles WHERE id=$1`, [U3])).rows[0].full_name, 'Awa');
+console.log('✓ profils manquants créés, profils existants intacts');
+
 // --- Anti-pause : seule chose permise à anon, et elle ne lit aucune donnée
 const alive = (await anon(`SELECT public.keep_alive() AS t`)).rows[0].t;
 assert.ok(alive instanceof Date);
