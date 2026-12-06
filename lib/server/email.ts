@@ -45,6 +45,19 @@ function getTransporter(): Transporter {
   return transporter;
 }
 
+/**
+ * Expéditeur : l'adresse est TOUJOURS celle du compte SMTP (LWS refuse d'envoyer au nom
+ * d'une autre boîte : « Sender address rejected: not owned by user »). MAIL_FROM ne
+ * fournit que le nom affiché ; une adresse qu'il contiendrait est ignorée.
+ */
+export function senderOf(mailFrom: string | undefined, smtpUser: string): { name: string; address: string } {
+  const display = (mailFrom ?? '').replace(/<[^>]*>/g, '');
+  if (display.includes('@')) return { name: 'Tontinier', address: smtpUser };
+  const raw = display.replace(/[^\p{L}\p{N} .'-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const name = raw ? raw.slice(0, 60) : 'Tontinier';
+  return { name, address: smtpUser };
+}
+
 export function emailConfigured(): boolean {
   return !!(env('SMTP_HOST') && env('SMTP_USER') && env('SMTP_PASSWORD'));
 }
@@ -56,7 +69,7 @@ export async function sendEmail(params: SendEmailParams): Promise<void> {
     throw new Error('Adresse de destination invalide');
   }
   await getTransporter().sendMail({
-    from: env('MAIL_FROM') || `"Tontinier" <${env('SMTP_USER')}>`,
+    from: senderOf(env('MAIL_FROM'), env('SMTP_USER')!),
     to: params.to,
     subject: params.subject.replace(/[\r\n]+/g, ' '),
     text: params.text,
