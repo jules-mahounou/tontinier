@@ -173,7 +173,7 @@ export default function LandingPage() {
 
       {/* Hero : aplat orange */}
       <section className="bg-tontine-orange text-white">
-        <div className="mx-auto max-w-6xl px-4 pb-20 pt-6 md:pb-28">
+        <div className="mx-auto max-w-6xl px-4 pb-20 pt-[max(1.5rem,env(safe-area-inset-top))] md:pb-28">
           <nav className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <LogoMark tone="white" className="h-9" />

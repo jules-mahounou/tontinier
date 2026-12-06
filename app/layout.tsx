@@ -44,7 +44,8 @@ export const metadata: Metadata = {
     follow: true,
     googleBot: { index: true, follow: true, 'max-image-preview': 'large', 'max-snippet': -1 },
   },
-  appleWebApp: { capable: true, title: SITE.name, statusBarStyle: 'default' },
+  // iPhone (app installée) : le contenu passe sous la barre d'état, la bande orange la colore
+  appleWebApp: { capable: true, title: SITE.name, statusBarStyle: 'black-translucent' },
   icons: {
     icon: [
       { url: '/favicon.ico', sizes: 'any' },
@@ -59,10 +60,11 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  // Barre du navigateur : blanche en clair, noire en sombre (le logo orange reste la seule couleur)
+  // Barre du navigateur / de l'app installée : orange dans les deux modes, elle prolonge la bande du haut.
+  // Donnée pour chaque mode, sinon Chrome assombrit sa barre en mode sombre.
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#FFFFFF' },
-    { media: '(prefers-color-scheme: dark)', color: '#000000' },
+    { media: '(prefers-color-scheme: light)', color: SITE.themeColor },
+    { media: '(prefers-color-scheme: dark)', color: SITE.themeColor },
   ],
   colorScheme: 'light dark',
   width: 'device-width',
