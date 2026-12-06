@@ -1,6 +1,29 @@
 /** Montants : entiers en FCFA. Dates de jour : « AAAA-MM-JJ ». Horodatages : ISO UTC. */
 
-export interface Profile {
+/** Informations facultatives du collecteur (page Profil, reçus). */
+export interface ProfileDetails {
+  business_name?: string | null;
+  whatsapp?: string | null;
+  momo_number?: string | null;
+  city?: string | null;
+  area?: string | null;
+  address?: string | null;
+  collection_hours?: string | null;
+  receipt_note?: string | null;
+}
+
+export const PROFILE_DETAIL_KEYS = [
+  'business_name',
+  'whatsapp',
+  'momo_number',
+  'city',
+  'area',
+  'address',
+  'collection_hours',
+  'receipt_note',
+] as const satisfies readonly (keyof ProfileDetails)[];
+
+export interface Profile extends ProfileDetails {
   id: string;
   full_name: string;
   phone: string | null;

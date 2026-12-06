@@ -2,7 +2,7 @@
 
 import { supabase } from './supabase/client';
 import { db, nowIso, setMeta, getMeta, type Local, type SyncedTable, SYNCED_TABLES } from './local-db';
-import type { Client, Payment, Payout, Profile } from './types';
+import { PROFILE_DETAIL_KEYS, type Client, type Payment, type Payout, type Profile } from './types';
 import { isUuid } from './validation';
 
 /**
@@ -76,10 +76,12 @@ async function pushTable(collectorId: string, table: SyncedTable): Promise<numbe
 async function pushProfile(collectorId: string): Promise<number> {
   const local = await db.profiles.get(collectorId);
   if (!local || local.synced === 1) return 0;
+  const base = { id: collectorId, full_name: local.full_name, phone: local.phone, updated_at: local.updated_at };
+  const details = Object.fromEntries(PROFILE_DETAIL_KEYS.map((k) => [k, local[k] ?? null]));
   // upsert : crée le profil s'il manque (compte créé avant le trigger d'inscription)
-  const { error } = await supabase
-    .from('profiles')
-    .upsert({ id: collectorId, full_name: local.full_name, phone: local.phone, updated_at: local.updated_at }, { onConflict: 'id' });
+  let { error } = await supabase.from('profiles').upsert({ ...base, ...details }, { onConflict: 'id' });
+  // Base pas encore migrée (colonnes facultatives absentes) : on envoie au moins le nom et le téléphone
+  if (error && /column/i.test(error.message)) ({ error } = await supabase.from('profiles').upsert(base, { onConflict: 'id' }));
   if (error) throw new Error(`Envoi du profil : ${error.message}`);
   const cur = await db.profiles.get(collectorId);
   if (cur && cur.updated_at === local.updated_at) await db.profiles.update(collectorId, { synced: 1 });
@@ -137,7 +139,8 @@ async function pullTable(collectorId: string, table: SyncedTable): Promise<numbe
 }
 
 async function pullProfile(collectorId: string) {
-  const { data, error } = await supabase.from('profiles').select('id, full_name, phone, created_at, updated_at').eq('id', collectorId).maybeSingle();
+  // select('*') : fonctionne avant comme après l'ajout des champs facultatifs
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', collectorId).maybeSingle();
   if (error) throw new Error(`Profil : ${error.message}`);
   if (!data) return;
   const local = await db.profiles.get(collectorId);

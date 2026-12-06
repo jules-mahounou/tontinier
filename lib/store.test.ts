@@ -91,6 +91,15 @@ describe('store', () => {
     expect(await db.payments.count()).toBe(0);
   });
 
+  it('profil : informations facultatives nettoyées, numéros vérifiés', async () => {
+    const r = await store.updateProfile(U, { full_name: 'Koffi', phone: '0197000000', business_name: '  Tontine  Espoir ', city: '', whatsapp: '+229 01 97 00 00 01' });
+    expect(r.ok).toBe(true);
+    const p = await db.profiles.get(U);
+    expect(p).toMatchObject({ business_name: 'Tontine Espoir', city: null, whatsapp: '+229 01 97 00 00 01', synced: 0 });
+    expect((await store.updateProfile(U, { full_name: 'Koffi', phone: '', momo_number: 'abc' })).ok).toBe(false);
+    expect((await store.updateProfile(U, { full_name: 'Koffi', phone: '', receipt_note: 'x'.repeat(201) })).ok).toBe(false);
+  });
+
   it('effacement local refusé tant que tout n\'est pas sauvegardé', async () => {
     await store.addClient(U, { full_name: 'Awa', daily_amount: 500 });
     expect((await store.wipeLocal(U)).ok).toBe(false);

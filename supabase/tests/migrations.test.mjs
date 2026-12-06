@@ -167,6 +167,14 @@ await assert.rejects(as(U6, `INSERT INTO profiles (id) VALUES ($1) ON CONFLICT (
 await as(U6, `INSERT INTO clients (full_name, daily_amount, cycle_start) VALUES ('Premier', 500, '2026-12-01')`);
 console.log('✓ profil manquant créé par l\'app, puis ses clients acceptés');
 
+// --- Profil : informations facultatives bornées, modifiables par leur propriétaire seulement
+await as(U1, `UPDATE profiles SET business_name='Tontine Espoir', city='Cotonou', area='Gbégamey', whatsapp='+229 01 97 00 00 01', momo_number='0197000002', collection_hours='Lun–Sam', receipt_note='Merci', updated_at = now() + interval '3 seconds' WHERE id=$1`, [U1]);
+assert.equal((await as(U1, `SELECT business_name FROM profiles WHERE id=$1`, [U1])).rows[0].business_name, 'Tontine Espoir');
+await assert.rejects(as(U1, `UPDATE profiles SET whatsapp='<script>', updated_at = now() + interval '4 seconds' WHERE id=$1`, [U1]));
+await assert.rejects(as(U1, `UPDATE profiles SET receipt_note=repeat('a', 201), updated_at = now() + interval '4 seconds' WHERE id=$1`, [U1]));
+assert.equal((await as(U2, `UPDATE profiles SET business_name='Pirate' WHERE id=$1`, [U1])).affectedRows, 0);
+console.log('✓ profil : champs facultatifs bornés et privés');
+
 // --- Anti-pause : seule chose permise à anon, et elle ne lit aucune donnée
 const alive = (await anon(`SELECT public.keep_alive() AS t`)).rows[0].t;
 assert.ok(alive instanceof Date);

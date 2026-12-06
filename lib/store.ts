@@ -3,8 +3,9 @@
 import { db, newId, nowIso, type Local } from './local-db';
 import { addDays, dayKey } from './dates';
 import { clientStatus } from './stats';
-import type { Client, Payment, Payout } from './types';
+import { PROFILE_DETAIL_KEYS, type Client, type Payment, type Payout, type ProfileDetails } from './types';
 import {
+  cleanText,
   LIMITS,
   parseAmount,
   parseCycleDays,
@@ -274,18 +275,49 @@ export async function wipeLocal(collectorId: string, { force = false } = {}): Pr
   return { ok: true, value: true };
 }
 
-/** Compléter / modifier son profil (nom, téléphone). */
+/** Champs facultatifs du profil : longueur max (texte) ou numéro de téléphone. */
+const DETAIL_RULES: Record<(typeof PROFILE_DETAIL_KEYS)[number], { label: string; max?: number; phone?: true }> = {
+  business_name: { label: 'Nom de la tontine', max: 80 },
+  whatsapp: { label: 'WhatsApp', phone: true },
+  momo_number: { label: 'Mobile Money', phone: true },
+  city: { label: 'Ville', max: 60 },
+  area: { label: 'Quartier ou zone', max: 80 },
+  address: { label: 'Adresse ou repère', max: 160 },
+  collection_hours: { label: 'Jours et heures de passage', max: 80 },
+  receipt_note: { label: 'Message sur les reçus', max: 200 },
+};
+
+/** Compléter / modifier son profil : nom et téléphone, plus les informations facultatives. */
 export async function updateProfile(
   collectorId: string,
-  input: { full_name: string; phone: string }
+  input: { full_name: string; phone: string } & Partial<Record<(typeof PROFILE_DETAIL_KEYS)[number], string>>
 ): Promise<Result<true>> {
   const name = parseName(input.full_name);
   if (!name.ok) return fail(name);
   const phone = parsePhone(input.phone);
   if (!phone.ok) return fail(phone);
+
+  const details: ProfileDetails = {};
+  for (const key of PROFILE_DETAIL_KEYS) {
+    const raw = input[key];
+    if (raw === undefined) continue;
+    const rule = DETAIL_RULES[key];
+    if (rule.phone) {
+      const r = parsePhone(raw);
+      if (!r.ok) return { ok: false, error: `${rule.label} : numéro invalide.` };
+      details[key] = r.value;
+    } else {
+      const v = cleanText(raw);
+      if (v.length > rule.max!) return { ok: false, error: `${rule.label} : ${rule.max} caractères maximum.` };
+      details[key] = v || null;
+    }
+  }
+
   const now = nowIso();
   const current = await db.profiles.get(collectorId);
   await db.profiles.put({
+    ...(current ?? {}),
+    ...details,
     id: collectorId,
     created_at: current?.created_at ?? now,
     full_name: name.value,
