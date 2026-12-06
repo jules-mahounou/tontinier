@@ -14,7 +14,7 @@ import { CycleGrid } from '@/components/cycle-card';
 import { LogoMark } from '@/components/logo';
 import { cn } from '@/lib/utils';
 
-type Load = { state: 'loading' } | { state: 'error' } | { state: 'missing' } | { state: 'ok'; data: ReceiptData };
+type Load = { state: 'loading' } | { state: 'error' } | { state: 'missing' } | { state: 'unavailable' } | { state: 'ok'; data: ReceiptData };
 
 /** Page publique du reçu : ouverte par le client en scannant le QR du tontinier. */
 export function ReceiptView() {
@@ -33,7 +33,8 @@ export function ReceiptView() {
       .rpc('get_receipt', { p_token: token, p_payment: paymentId })
       .then(({ data, error }) => {
         if (!alive) return;
-        if (error) return setLoad({ state: 'error' });
+        // Fonction absente côté serveur (migration pas encore appliquée) : ce n'est pas le réseau
+        if (error) return setLoad({ state: error.code === 'PGRST202' || error.code === '42883' ? 'unavailable' : 'error' });
         const parsed = parseReceipt(data);
         setLoad(parsed ? { state: 'ok', data: parsed } : { state: 'missing' });
       });
@@ -54,6 +55,13 @@ export function ReceiptView() {
           title="Reçu introuvable"
           text="Ce lien n’est pas valide ou a été remplacé. Demandez à votre tontinier de vous montrer un nouveau QR code."
         />
+      </Shell>
+    );
+  }
+  if (load.state === 'unavailable') {
+    return (
+      <Shell>
+        <Message title="Reçus bientôt disponibles" text="Le service des reçus est en cours d’activation. Réessayez un peu plus tard." />
       </Shell>
     );
   }
