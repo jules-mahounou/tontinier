@@ -154,6 +154,19 @@ assert.deepEqual((await db.query(`SELECT full_name, phone FROM profiles WHERE id
 assert.equal((await db.query(`SELECT full_name FROM profiles WHERE id=$1`, [U3])).rows[0].full_name, 'Awa');
 console.log('✓ profils manquants créés, profils existants intacts');
 
+// --- L'app crée elle-même un profil manquant (le sien seulement), sans toucher à un profil existant
+const U6 = '66666666-6666-4666-8666-666666666666';
+await db.exec(`ALTER TABLE auth.users DISABLE TRIGGER on_auth_user_created`);
+await db.exec(`INSERT INTO auth.users VALUES ('${U6}','f@x.test','{}')`);
+await db.exec(`ALTER TABLE auth.users ENABLE TRIGGER on_auth_user_created`);
+await as(U6, `INSERT INTO profiles (id) VALUES ($1) ON CONFLICT (id) DO NOTHING`, [U6]);
+assert.equal((await db.query(`SELECT count(*)::int c FROM profiles WHERE id=$1`, [U6])).rows[0].c, 1);
+await as(U1, `INSERT INTO profiles (id) VALUES ($1) ON CONFLICT (id) DO NOTHING`, [U1]);
+assert.equal((await db.query(`SELECT full_name FROM profiles WHERE id=$1`, [U1])).rows[0].full_name, 'Collecteur Un');
+await assert.rejects(as(U6, `INSERT INTO profiles (id) VALUES ($1) ON CONFLICT (id) DO NOTHING`, ['77777777-7777-4777-8777-777777777777']));
+await as(U6, `INSERT INTO clients (full_name, daily_amount, cycle_start) VALUES ('Premier', 500, '2026-12-01')`);
+console.log('✓ profil manquant créé par l\'app, puis ses clients acceptés');
+
 // --- Anti-pause : seule chose permise à anon, et elle ne lit aucune donnée
 const alive = (await anon(`SELECT public.keep_alive() AS t`)).rows[0].t;
 assert.ok(alive instanceof Date);

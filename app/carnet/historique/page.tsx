@@ -10,6 +10,7 @@ import { addDays, startOfWeek } from '@/lib/dates';
 import { formatDayLong, formatFCFA, plural } from '@/lib/format';
 import { Avatar, List, PageHeader, Row } from '@/components/carnet-ui';
 import { cn } from '@/lib/utils';
+import { HistorySkeleton } from '@/components/skeleton';
 
 type Tab = 'tout' | 'versements' | 'remises';
 const TABS: { id: Tab; label: string }[] = [
@@ -57,7 +58,7 @@ export default function HistoriquePage() {
     return map;
   }, [clients, payments, payouts]);
 
-  if (!today || !clients) return null;
+  if (!today || !clients) return <HistorySkeleton />;
 
   const ops = byDay.get(day) ?? [];
   const shown = ops.filter((o) => (tab === 'tout' ? true : tab === 'versements' ? o.kind === 'versement' : o.kind === 'remise'));

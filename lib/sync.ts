@@ -86,6 +86,20 @@ async function pushProfile(collectorId: string): Promise<number> {
   return 1;
 }
 
+/**
+ * Garantit que le profil du collecteur existe côté serveur avant d'envoyer ses clients
+ * (sinon : « violates foreign key constraint clients_collector_id_fkey »). C'est le cas
+ * d'un compte créé avant le schéma. INSERT … ON CONFLICT DO NOTHING : ne modifie jamais
+ * un profil existant. Fait une fois par session.
+ */
+const ensuredProfiles = new Set<string>();
+async function ensureProfile(collectorId: string) {
+  if (ensuredProfiles.has(collectorId)) return;
+  const { error } = await supabase.from('profiles').upsert({ id: collectorId }, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) throw new Error(`Profil : ${error.message}`);
+  ensuredProfiles.add(collectorId);
+}
+
 async function pullTable(collectorId: string, table: SyncedTable): Promise<number> {
   const key = `${collectorId}:pulled:${table}`;
   const since = (await getMeta(key)) ?? '1970-01-01T00:00:00.000Z';
@@ -140,6 +154,7 @@ export function syncAll(collectorId: string): Promise<{ pushed: number; pulled: 
   if (running) return running;
   running = (async () => {
     try {
+      await ensureProfile(collectorId);
       let pushed = await pushProfile(collectorId);
       // Ordre important : un versement référence un client
       for (const t of SYNCED_TABLES) pushed += await pushTable(collectorId, t);

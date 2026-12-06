@@ -273,3 +273,31 @@ input[type='search']::-webkit-search-decoration {
     stroke-dashoffset: 0;
   }
 }
+
+/* Logo animé : la pièce monte et redescend doucement (sobre, fluide) */
+.logo-coin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-coin 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+@keyframes logo-coin {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-9%);
+  }
+}
+
+/* Squelettes de chargement */
+.skeleton {
+  @apply rc;
+  background: var(--tile);
+  animation: skeleton 1.4s ease-in-out infinite;
+}
+@keyframes skeleton {
+  50% {
+    opacity: 0.45;
+  }
+}

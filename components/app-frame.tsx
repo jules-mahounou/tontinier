@@ -3,14 +3,16 @@
 import { useEffect, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { CalendarDays, CloudOff, Home, Loader2, Plus, RefreshCw, Search, UserRound, Users, Check, AlertTriangle } from 'lucide-react';
+import { CalendarDays, CloudOff, Home, Loader2, Plus, RefreshCw, UserRound, Users, Check, AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
 import { useSync } from '@/components/sync-provider';
 import { AccessGate } from '@/components/access-gate';
 import { LogoMark } from '@/components/logo';
 import { Toaster } from '@/components/toast';
-import { openNewClient, openSearch } from '@/components/app-actions';
-import { SearchDialog } from '@/components/search-dialog';
+import { openNewClient } from '@/components/app-actions';
+import { SearchBox } from '@/components/search-box';
+import { PullToRefresh } from '@/components/pull-to-refresh';
+import { LogoLoader } from '@/components/logo-loader';
 import { NewClientDialog } from '@/components/new-client-dialog';
 import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
@@ -25,7 +27,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   }, [loading, user, router]);
 
   return (
-    <AccessGate fallback={<div className="min-h-[100dvh] bg-primary" />}>
+    <AccessGate fallback={<BootScreen />}>
       {/*
         Téléphone : bande orange en haut, contenu arrondi par-dessus, barre du bas.
         Tablette / ordinateur (comme MoMoLy) : barre latérale sur l'orange, panneau de contenu arrondi à gauche.
@@ -41,7 +43,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           </div>
         </div>
         <BottomNav />
-        <SearchDialog />
+        <PullToRefresh />
         <NewClientDialog />
         <Toaster />
       </div>
@@ -49,37 +51,25 @@ export function AppFrame({ children }: { children: ReactNode }) {
   );
 }
 
+/** Ouverture / actualisation de la page : fond orange, logo animé au centre. */
+function BootScreen() {
+  return (
+    <div className="flex min-h-[100dvh] items-center justify-center bg-primary">
+      <LogoLoader tone="white" className="h-20" label="Ouverture du carnet…" />
+    </div>
+  );
+}
+
 /* ── En-tête : logo · recherche · profil ── */
 
 function TopBar() {
-  // Ctrl/⌘ + K : ouvrir la recherche (ordinateur)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        openSearch();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
   return (
     <header className="sticky top-[calc(env(safe-area-inset-top)+0.75rem)] z-40 rounded-t-[28px] bg-background md:top-0 md:rounded-none md:bg-background/85 md:backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-2xl items-center gap-3 px-4 md:h-[72px] md:max-w-none md:px-6 lg:px-8 2xl:max-w-[88rem]">
         <Link href="/carnet" aria-label="Accueil" className="shrink-0 md:hidden">
           <LogoMark className="h-10" />
         </Link>
-        <button
-          type="button"
-          onClick={openSearch}
-          className="relative mx-auto flex h-11 min-w-0 flex-1 items-center justify-center gap-2 overflow-hidden rounded-full bg-primary px-4 text-primary-foreground transition-transform active:scale-[0.98] sm:max-w-sm md:mx-0 md:max-w-md md:justify-start"
-        >
-          <Search className="h-4 w-4 shrink-0 opacity-90" />
-          <span className="truncate text-[15px] font-medium">Rechercher un client</span>
-          <span aria-hidden className="beam" />
-          <span aria-hidden className="beam beam-top" />
-          <kbd className="ml-auto hidden rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold lg:inline">Ctrl K</kbd>
-        </button>
+        <SearchBox />
         <div className="hidden flex-1 md:block" />
         <button
           type="button"

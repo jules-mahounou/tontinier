@@ -19,12 +19,13 @@ import { toast } from '@/components/toast';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import type { Client, Payment, Payout } from '@/lib/types';
 import { cn } from '@/lib/utils';
+import { DetailSkeleton } from '@/components/skeleton';
 
 type Sheet = 'modifier' | 'autre' | 'remise' | null;
 
 export default function ClientPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<DetailSkeleton />}>
       <ClientDetail />
     </Suspense>
   );
@@ -43,7 +44,7 @@ function ClientDetail() {
   const s = useMemo(() => (client && payments && today ? clientStatus(client, payments, today) : null), [client, payments, today]);
   const cells = useMemo(() => (client && payments && today ? cycleCard(client, payments, today) : []), [client, payments, today]);
 
-  if (client === undefined || payments === undefined || !today) return null;
+  if (client === undefined || payments === undefined || !today) return <DetailSkeleton />;
   if (client === null || client.deleted_at) {
     return (
       <main className="pt-6">
@@ -59,7 +60,7 @@ function ClientDetail() {
       </main>
     );
   }
-  if (!s) return null;
+  if (!s) return <DetailSkeleton />;
 
   const paidToday = payments.some((p) => !p.deleted_at && p.paid_on === today);
   const target = client.daily_amount * client.cycle_days;

@@ -7,15 +7,16 @@ import { useSyncExternalStore } from 'react';
  * peut les ouvrir, elles sont affichées une seule fois par AppFrame.
  */
 
-type Panel = { kind: 'search' } | { kind: 'new-client'; name?: string } | null;
+type Panel = { kind: 'new-client'; name?: string } | null;
 
 let panel: Panel = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
+/** Met le curseur dans la recherche de l'en-tête (elle s'ouvre sous le champ). */
+export const FOCUS_SEARCH_EVENT = 'tontinier:focus-search';
 export function openSearch() {
-  panel = { kind: 'search' };
-  emit();
+  window.dispatchEvent(new Event(FOCUS_SEARCH_EVENT));
 }
 
 export function openNewClient(name?: string) {

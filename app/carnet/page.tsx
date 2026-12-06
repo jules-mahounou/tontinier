@@ -12,6 +12,7 @@ import { formatDayLong, formatFCFA, formatFCFACompact, plural } from '@/lib/form
 import { Avatar, Card, EmptyState, List, PageHeader, PayButton, ProgressBar, Row, SectionTitle, StateBadge } from '@/components/carnet-ui';
 import { DotMatrixCard, DumbbellCard, FundsCard, GlowCard, LateBarsCard, MarketCard, RecipientCard, WeekBarsChart } from '@/components/charts';
 import { openNewClient } from '@/components/app-actions';
+import { DashboardSkeleton } from '@/components/skeleton';
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
@@ -52,7 +53,7 @@ export default function TableauDeBord() {
     };
   }, [clients, payments, payouts, today]);
 
-  if (!data || !today) return null;
+  if (!data || !today) return <DashboardSkeleton />;
   const { o, paidTodayIds, recent, month, rate, funds, week, windows, gaps, recipients } = data;
   const firstName = profile?.full_name?.trim().split(/\s+/)[0];
   const profileIncomplete = profile !== null && (!profile.full_name || !profile.phone);

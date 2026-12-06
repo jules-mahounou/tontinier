@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { ChromeArcs } from '@/components/chrome-arcs';
-import { LogoMark } from '@/components/logo';
+import { LogoLoader } from '@/components/logo-loader';
 
 const MIN_SPLASH_MS = 1200;
 
@@ -48,7 +48,7 @@ export default function StartPage() {
     <div className="fixed inset-0 isolate flex flex-col items-center justify-center bg-background">
       <ChromeArcs className="-z-10" />
       <div className="glass flex h-36 w-36 items-center justify-center rounded-[2.25rem] animate-in fade-in zoom-in-90 duration-700">
-        <LogoMark className="h-20" />
+        <LogoLoader className="h-20" label="Ouverture de Tontinier…" />
       </div>
       <p className="mt-6 text-lg font-black tracking-tight text-foreground animate-in fade-in duration-1000">Tontinier</p>
       <p className="mt-1 text-sm text-muted-foreground animate-in fade-in duration-1000">Le carnet digital du collecteur</p>

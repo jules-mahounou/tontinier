@@ -12,6 +12,7 @@ import { formatFCFA, plural } from '@/lib/format';
 import { openNewClient } from '@/components/app-actions';
 import { Avatar, EmptyState, List, PageHeader, PayButton, Row, StateBadge } from '@/components/carnet-ui';
 import { cn } from '@/lib/utils';
+import { ListSkeleton } from '@/components/skeleton';
 
 type Filter = 'tous' | 'a_payer' | 'retard' | 'remise';
 const FILTERS: { id: Filter; label: string }[] = [
@@ -23,7 +24,7 @@ const FILTERS: { id: Filter; label: string }[] = [
 
 export default function ClientsPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<ListSkeleton />}>
       <Clients />
     </Suspense>
   );
@@ -67,7 +68,7 @@ function Clients() {
     [rows, filter]
   );
 
-  if (!rows) return null;
+  if (!rows) return <ListSkeleton />;
 
   return (
     <main className="mx-auto max-w-3xl">
