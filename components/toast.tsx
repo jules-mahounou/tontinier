@@ -13,7 +13,12 @@ interface Toast {
   id: number;
   message: string;
   tone: 'success' | 'error';
-  action?: { label: string; run: () => void };
+  actions?: ToastAction[];
+}
+
+interface ToastAction {
+  label: string;
+  run: () => void;
 }
 
 let current: Toast | null = null;
@@ -22,10 +27,14 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-export function toast(message: string, opts: { tone?: Toast['tone']; action?: Toast['action']; duration?: number } = {}) {
-  current = { id: ++seq, message, tone: opts.tone ?? 'success', action: opts.action };
+export function toast(
+  message: string,
+  opts: { tone?: Toast['tone']; action?: ToastAction; actions?: ToastAction[]; duration?: number } = {}
+) {
+  const actions = opts.actions ?? (opts.action ? [opts.action] : undefined);
+  current = { id: ++seq, message, tone: opts.tone ?? 'success', actions };
   if (timer) clearTimeout(timer);
-  timer = setTimeout(dismiss, opts.duration ?? (opts.action ? 6000 : 3000));
+  timer = setTimeout(dismiss, opts.duration ?? (actions ? 7000 : 3000));
   emit();
 }
 
@@ -54,18 +63,19 @@ export function Toaster() {
       >
         <Icon className={cn('h-5 w-5 shrink-0', t.tone === 'success' ? 'text-primary' : 'text-destructive')} />
         <p className="flex-1 text-sm font-medium">{t.message}</p>
-        {t.action && (
+        {t.actions?.map((a) => (
           <button
+            key={a.label}
             type="button"
             onClick={() => {
-              t.action!.run();
+              a.run();
               dismiss();
             }}
             className="shrink-0 rounded-lg px-2 py-1 text-sm font-bold text-primary"
           >
-            {t.action.label}
+            {a.label}
           </button>
-        )}
+        ))}
       </div>
     </div>
   );

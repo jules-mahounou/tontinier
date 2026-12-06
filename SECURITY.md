@@ -74,3 +74,11 @@ Tout cela est vérifié par `npm run test:sql` (14 tests, dont des tentatives d'
 
 ## Signaler une faille
 Écrire à tontinier@momoly.site (ne pas ouvrir d'issue publique).
+
+## Reçus QR (page publique /recu)
+
+- Chaque client a un lien secret : jeton aléatoire de 192 bits (`crypto.getRandomValues`), impossible à deviner.
+- Le visiteur sans compte n'a accès qu'à la fonction `get_receipt` (SECURITY DEFINER, `search_path` vide) ; la table `receipt_links` lui est fermée.
+- La fonction ne renvoie que la carte du client lié au jeton (cycle en cours, 5 dernières remises) et les informations publiques du tontinier. Jamais les autres clients, ni les identifiants internes.
+- Jeton faux, mal formé ou révoqué : même réponse « introuvable ». « Changer le QR » désactive l'ancien lien.
+- La page est `noindex`, exclue de robots.txt et sert `Referrer-Policy: no-referrer` : le jeton ne fuit pas vers d'autres sites.

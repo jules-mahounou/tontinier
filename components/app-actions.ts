@@ -7,7 +7,7 @@ import { useSyncExternalStore } from 'react';
  * peut les ouvrir, elles sont affichées une seule fois par AppFrame.
  */
 
-type Panel = { kind: 'new-client'; name?: string } | null;
+type Panel = { kind: 'new-client'; name?: string } | { kind: 'receipt'; clientId: string; paymentId?: string } | null;
 
 let panel: Panel = null;
 const listeners = new Set<() => void>();
@@ -21,6 +21,12 @@ export function openSearch() {
 
 export function openNewClient(name?: string) {
   panel = { kind: 'new-client', name };
+  emit();
+}
+
+/** QR du reçu : la carte du client, et le versement mis en avant s'il y en a un. */
+export function openReceipt(clientId: string, paymentId?: string) {
+  panel = { kind: 'receipt', clientId, paymentId };
   emit();
 }
 

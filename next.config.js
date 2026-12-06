@@ -52,7 +52,7 @@ const securityHeaders = [
 ];
 
 // Pages de l'app (données privées) : jamais indexées ni archivées
-const PRIVATE_ROUTES = ['/carnet/:path*', '/start', '/mot-de-passe-oublie', '/nouveau-mot-de-passe'];
+const PRIVATE_ROUTES = ['/carnet/:path*', '/start', '/mot-de-passe-oublie', '/nouveau-mot-de-passe', '/recu'];
 
 const nextConfig = {
   poweredByHeader: false,

@@ -14,6 +14,7 @@ import { SearchBox } from '@/components/search-box';
 import { PullToRefresh } from '@/components/pull-to-refresh';
 import { LogoLoader } from '@/components/logo-loader';
 import { NewClientDialog } from '@/components/new-client-dialog';
+import { ReceiptDialog } from '@/components/receipt-dialog';
 import { initials } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -45,6 +46,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <BottomNav />
         <PullToRefresh />
         <NewClientDialog />
+        <ReceiptDialog />
         <Toaster />
       </div>
     </AccessGate>

@@ -31,6 +31,19 @@ export interface Profile extends ProfileDetails {
   updated_at: string;
 }
 
+/** Lien secret du reçu QR d'un client (voir la migration receipts). */
+export interface ReceiptLink {
+  id: string;
+  collector_id: string;
+  client_id: string;
+  /** 32 caractères base64url tirés au hasard (≈ 192 bits) */
+  token: string;
+  created_at: string;
+  updated_at: string;
+  revoked_at: string | null;
+  deleted_at: string | null;
+}
+
 export interface Client {
   id: string;
   collector_id: string;

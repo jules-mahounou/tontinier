@@ -8,7 +8,7 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: '*',
         allow: ['/', '/inscription', '/connexion'],
-        disallow: ['/carnet', '/start', '/mot-de-passe-oublie', '/nouveau-mot-de-passe', '/api/'],
+        disallow: ['/carnet', '/start', '/mot-de-passe-oublie', '/nouveau-mot-de-passe', '/recu', '/api/'],
       },
     ],
     sitemap: `${SITE.url}/sitemap.xml`,

@@ -1,7 +1,7 @@
 'use client';
 
 import Dexie, { type EntityTable } from 'dexie';
-import type { Client, Payment, Payout, Profile } from './types';
+import type { Client, Payment, Payout, Profile, ReceiptLink } from './types';
 
 /**
  * Base locale (IndexedDB) — ce que l'app lit et écrit en premier.
@@ -24,6 +24,7 @@ class TontinierDB extends Dexie {
   clients!: EntityTable<Local<Client>, 'id'>;
   payments!: EntityTable<Local<Payment>, 'id'>;
   payouts!: EntityTable<Local<Payout>, 'id'>;
+  receipt_links!: EntityTable<Local<ReceiptLink>, 'id'>;
   meta!: EntityTable<SyncMeta, 'key'>;
 
   constructor() {
@@ -41,12 +42,17 @@ class TontinierDB extends Dexie {
       payments: 'id, collector_id, [collector_id+synced], [collector_id+paid_on], client_id',
       payouts: 'id, collector_id, [collector_id+synced], client_id',
     });
+    // Liens des reçus QR
+    this.version(3).stores({
+      receipt_links: 'id, collector_id, [collector_id+synced], client_id',
+    });
   }
 }
 
 export const db = new TontinierDB();
 
-export const SYNCED_TABLES = ['clients', 'payments', 'payouts'] as const;
+/** Ordre important : un versement ou un lien de reçu référence un client. */
+export const SYNCED_TABLES = ['clients', 'payments', 'payouts', 'receipt_links'] as const;
 export type SyncedTable = (typeof SYNCED_TABLES)[number];
 
 export function newId(): string {

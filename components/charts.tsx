@@ -395,8 +395,10 @@ export function DotMatrixCard({
 
 export function DumbbellCard({
   rows,
+  more = 0,
 }: {
   rows: { id: string; label: string; expected: number; paid: number; gap: number }[];
+  more?: number;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const max = Math.max(...rows.flatMap((r) => [r.expected, r.paid]), 1);
@@ -462,6 +464,9 @@ export function DumbbellCard({
           })}
         </ul>
       </div>
+      <Link href="/carnet/clients" className="mt-3 block text-center text-sm font-semibold text-primary">
+        {more > 0 ? `Voir les ${plural(more, 'autre')} clients` : 'Voir tous les clients'}
+      </Link>
     </ChartCard>
   );
 }

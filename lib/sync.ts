@@ -2,7 +2,7 @@
 
 import { supabase } from './supabase/client';
 import { db, nowIso, setMeta, getMeta, type Local, type SyncedTable, SYNCED_TABLES } from './local-db';
-import { PROFILE_DETAIL_KEYS, type Client, type Payment, type Payout, type Profile } from './types';
+import { PROFILE_DETAIL_KEYS, type Client, type Payment, type Payout, type Profile, type ReceiptLink } from './types';
 import { isUuid } from './validation';
 
 /**
@@ -20,15 +20,23 @@ import { isUuid } from './validation';
 const BATCH = 200;
 const PAGE = 1000;
 
-type Row = Local<Client> | Local<Payment> | Local<Payout>;
+type Row = Local<Client> | Local<Payment> | Local<Payout> | Local<ReceiptLink>;
 
 const COLUMNS: Record<SyncedTable, readonly string[]> = {
   clients: ['id', 'collector_id', 'full_name', 'phone', 'daily_amount', 'cycle_days', 'cycle_start', 'note', 'created_at', 'updated_at', 'deleted_at'],
   payments: ['id', 'collector_id', 'client_id', 'amount', 'paid_on', 'note', 'created_at', 'updated_at', 'deleted_at'],
   payouts: ['id', 'collector_id', 'client_id', 'amount', 'commission', 'paid_on', 'cycle_start', 'note', 'created_at', 'updated_at', 'deleted_at'],
+  receipt_links: ['id', 'collector_id', 'client_id', 'token', 'created_at', 'updated_at', 'revoked_at', 'deleted_at'],
 };
+
+/**
+ * Tables ajoutées après coup : tant que la migration n'est pas appliquée sur le
+ * serveur, on les saute au lieu de bloquer toute la synchronisation.
+ */
+const LATER_TABLES = new Set<SyncedTable>(['receipt_links']);
+const isMissingTable = (msg: string) => /does not exist|could not find the table|schema cache/i.test(msg);
 const NUMERIC = new Set(['daily_amount', 'cycle_days', 'amount', 'commission']);
-const TIMESTAMPS = new Set(['created_at', 'updated_at', 'deleted_at']);
+const TIMESTAMPS = new Set(['created_at', 'updated_at', 'deleted_at', 'revoked_at']);
 
 /** N'envoie que les colonnes connues (jamais `synced` ni un champ ajouté par erreur). */
 function pick(table: SyncedTable, row: Record<string, unknown>) {
@@ -58,6 +66,7 @@ async function pushTable(collectorId: string, table: SyncedTable): Promise<numbe
     const { error } = await supabase
       .from(table)
       .upsert(pending.map((r) => pick(table, r as unknown as Record<string, unknown>)), { onConflict: 'id' });
+    if (error && LATER_TABLES.has(table) && isMissingTable(error.message)) return total;
     if (error) throw new Error(`Envoi (${table}) : ${error.message}`);
 
     // Ne marquer « envoyé » que ce qui n'a pas changé pendant l'envoi
@@ -117,6 +126,7 @@ async function pullTable(collectorId: string, table: SyncedTable): Promise<numbe
       .order('updated_at', { ascending: true })
       .order('id', { ascending: true })
       .range(from, from + PAGE - 1);
+    if (error && LATER_TABLES.has(table) && isMissingTable(error.message)) return total;
     if (error) throw new Error(`Récupération (${table}) : ${error.message}`);
     if (!data || data.length === 0) break;
 

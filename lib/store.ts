@@ -265,7 +265,9 @@ export async function wipeLocal(collectorId: string, { force = false } = {}): Pr
   if (!force && (await countPending(collectorId)) > 0) {
     return { ok: false, error: 'Des données ne sont pas encore sauvegardées en ligne.' };
   }
-  await db.transaction('rw', [db.clients, db.payments, db.payouts, db.profiles, db.meta], async () => {
+  // Les liens de reçu ne bloquent pas : un lien perdu se recrée d'un geste
+  await db.transaction('rw', [db.clients, db.payments, db.payouts, db.receipt_links, db.profiles, db.meta], async () => {
+    await db.receipt_links.where('collector_id').equals(collectorId).delete();
     await db.clients.where('[collector_id+synced]').between([collectorId, 0], [collectorId, 1], true, true).delete();
     await db.payments.where('[collector_id+synced]').between([collectorId, 0], [collectorId, 1], true, true).delete();
     await db.payouts.where('[collector_id+synced]').between([collectorId, 0], [collectorId, 1], true, true).delete();

@@ -8,6 +8,7 @@ import { cancelPayment, recordPayment } from '@/lib/store';
 import { formatFCFA, initials } from '@/lib/format';
 import type { ClientState } from '@/lib/stats';
 import type { Client } from '@/lib/types';
+import { openReceipt } from '@/components/app-actions';
 import { toast } from '@/components/toast';
 import { cn } from '@/lib/utils';
 
@@ -145,7 +146,10 @@ export function PayButton({ client, paidToday, size = 'sm' }: { client: Client; 
     }
     const id = r.value.id;
     toast(`${client.full_name} : + ${formatFCFA(r.value.amount)}`, {
-      action: { label: 'Annuler', run: () => void cancelPayment(user.id, id) },
+      actions: [
+        { label: 'Reçu', run: () => openReceipt(client.id, id) },
+        { label: 'Annuler', run: () => void cancelPayment(user.id, id) },
+      ],
     });
   };
 

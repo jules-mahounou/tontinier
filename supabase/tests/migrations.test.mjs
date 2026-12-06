@@ -175,6 +175,42 @@ await assert.rejects(as(U1, `UPDATE profiles SET receipt_note=repeat('a', 201), 
 assert.equal((await as(U2, `UPDATE profiles SET business_name='Pirate' WHERE id=$1`, [U1])).affectedRows, 0);
 console.log('✓ profil : champs facultatifs bornés et privés');
 
+// --- Reçus QR : lien secret, lecture publique limitée au client du lien
+const TOKEN = 'AbCdEfGhIjKlMnOpQrStUvWxYz012345-_9';
+const C2 = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
+await as(U1, `INSERT INTO clients (id, full_name, daily_amount, cycle_start) VALUES ($1,'Autre client',800,'2026-12-01')`, [C2]);
+await as(U1, `INSERT INTO payments (client_id, amount, paid_on) VALUES ($1, 800, '2026-12-02')`, [C2]);
+await as(U1, `INSERT INTO receipt_links (client_id, token) VALUES ($1, $2)`, [C1, TOKEN]);
+// Jeton mal formé refusé dès l'écriture
+await assert.rejects(as(U1, `INSERT INTO receipt_links (client_id, token) VALUES ($1, 'court')`, [C1]));
+// Un collecteur ne peut pas créer de lien vers le client d'un autre
+await assert.rejects(as(U2, `INSERT INTO receipt_links (client_id, token) VALUES ($1, $2)`, [C1, 'x'.repeat(40)]));
+// anon : aucun accès direct à la table
+await assert.rejects(anon(`SELECT * FROM receipt_links`));
+// Lecture publique
+const rcpt = (await anon(`SELECT public.get_receipt($1, $2) AS r`, [TOKEN, P1])).rows[0].r;
+assert.equal(rcpt.ok, true);
+assert.equal(rcpt.client.full_name, 'Awa');
+assert.equal(rcpt.collector.business_name, 'Tontine Espoir');
+assert.ok(rcpt.payment && rcpt.payment.amount > 0, 'le versement du client est renvoyé');
+assert.ok(rcpt.payments.length >= 1);
+assert.ok(!JSON.stringify(rcpt).includes('Autre client'), 'jamais les autres clients');
+assert.ok(!JSON.stringify(rcpt).includes(U1), "jamais l'identifiant du collecteur");
+// Versement d'un autre client demandé avec ce jeton : ignoré
+const otherPay = (await as(U1, `SELECT id FROM payments WHERE client_id=$1`, [C2])).rows[0].id;
+assert.equal((await anon(`SELECT public.get_receipt($1, $2) AS r`, [TOKEN, otherPay])).rows[0].r.payment, null);
+// Jetons faux, mal formés, injection : introuvable
+for (const t of ['x'.repeat(40), "' OR 1=1 --", '', TOKEN.slice(0, -1) + 'A']) {
+  assert.equal((await anon(`SELECT public.get_receipt($1) AS r`, [t])).rows[0].r.ok, false, t);
+}
+// Révoqué : introuvable ; le jeton lui-même ne peut pas être changé
+await assert.rejects(as(U1, `UPDATE receipt_links SET token=$1 WHERE token=$2`, ['y'.repeat(40), TOKEN]));
+await as(U1, `UPDATE receipt_links SET revoked_at=now(), updated_at=now() + interval '5 seconds' WHERE token=$1`, [TOKEN]);
+assert.equal((await anon(`SELECT public.get_receipt($1) AS r`, [TOKEN])).rows[0].r.ok, false);
+// Un autre collecteur ne voit pas les liens
+assert.equal(await count(U2, 'receipt_links'), 0);
+console.log('✓ reçus QR : lien secret, lecture publique limitée, révocation');
+
 // --- Anti-pause : seule chose permise à anon, et elle ne lit aucune donnée
 const alive = (await anon(`SELECT public.keep_alive() AS t`)).rows[0].t;
 assert.ok(alive instanceof Date);

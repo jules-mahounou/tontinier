@@ -15,13 +15,17 @@ import { cn } from '@/lib/utils';
 import { ListSkeleton } from '@/components/skeleton';
 import { ListSearch, LoadMore, matches, usePaged } from '@/components/list-tools';
 
-type Filter = 'tous' | 'a_payer' | 'retard' | 'remise';
+type Filter = 'tous' | 'a_payer' | 'retard' | 'bientot' | 'remise';
 const FILTERS: { id: Filter; label: string }[] = [
   { id: 'tous', label: 'Tous' },
   { id: 'a_payer', label: 'Pas encore payé' },
   { id: 'retard', label: 'En retard' },
+  { id: 'bientot', label: 'Fin sous 7 j' },
   { id: 'remise', label: 'À remettre' },
 ];
+
+/** Même règle que « Prochains récipiendaires » sur l'accueil. */
+const endsSoon = (s: ClientStatus) => s.paidInCycle > 0 && s.daysToEnd <= 7;
 
 export default function ClientsPage() {
   return (
@@ -37,7 +41,10 @@ function Clients() {
   const params = useSearchParams();
   const clients = useClients(user?.id);
   const payments = usePayments(user?.id);
-  const [filter, setFilter] = useState<Filter>(params.get('filtre') === 'retard' ? 'retard' : 'tous');
+  const [filter, setFilter] = useState<Filter>(() => {
+    const f = params.get('filtre');
+    return FILTERS.find((x) => x.id === f)?.id ?? 'tous';
+  });
   const [query, setQuery] = useState(() => (params.get('q') ?? '').slice(0, 80));
 
   const rows = useMemo(() => {
@@ -55,6 +62,7 @@ function Clients() {
       tous: r.length,
       a_payer: r.filter((x) => !x.paidToday).length,
       retard: r.filter((x) => x.s.state === 'en_retard').length,
+      bientot: r.filter((x) => endsSoon(x.s)).length,
       remise: r.filter((x) => x.s.state === 'a_remettre').length,
     } satisfies Record<Filter, number>;
   }, [rows]);
@@ -66,8 +74,11 @@ function Clients() {
         if (filter === 'a_payer') return !paidToday;
         if (filter === 'retard') return s.state === 'en_retard';
         if (filter === 'remise') return s.state === 'a_remettre';
+        if (filter === 'bientot') return endsSoon(s);
         return true;
-      }),
+      })
+      // Récipiendaires : du plus urgent au moins urgent, comme sur l'accueil
+      .sort((a, b) => (filter === 'bientot' ? a.s.daysToEnd - b.s.daysToEnd : 0)),
     [rows, filter, query]
   );
   const page = usePaged(visible, 25, `${filter}|${query}`);

@@ -75,8 +75,8 @@ export default function TableauDeBord() {
     );
   }
 
-  const dumbbellRows = gaps
-    .filter((g) => g.expected > 0 || g.paid > 0)
+  const gapRows = gaps.filter((g) => g.expected > 0 || g.paid > 0);
+  const dumbbellRows = gapRows
     .slice(0, 8)
     .map((g) => ({ id: g.status.client.id, label: g.status.client.full_name, expected: g.expected, paid: g.paid, gap: g.gap }));
   const lateRows = o.late
@@ -169,7 +169,7 @@ export default function TableauDeBord() {
             />
           </div>
 
-          {dumbbellRows.length > 0 && <DumbbellCard rows={dumbbellRows} />}
+          {dumbbellRows.length > 0 && <DumbbellCard rows={dumbbellRows} more={gapRows.length - dumbbellRows.length} />}
 
           <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <LateBarsCard rows={lateRows} more={Math.max(0, o.late.length - lateRows.length)} />
@@ -226,23 +226,49 @@ export default function TableauDeBord() {
   );
 }
 
+const RECIPIENTS_SHOWN = 4;
+const RECIPIENTS_HREF = '/carnet/clients?filtre=bientot';
+
+/** Les 4 plus urgents ; le reste dans Clients › « Fin sous 7 j ». */
 function Recipients({ recipients, vertical }: { recipients: ReturnType<typeof upcomingRecipients>; vertical?: boolean }) {
+  const shown = recipients.slice(0, RECIPIENTS_SHOWN);
+  const more = recipients.length - shown.length;
   return (
     <>
-      <SectionTitle title="Prochains récipiendaires" count={recipients.length} />
+      <SectionTitle
+        title="Prochains récipiendaires"
+        count={recipients.length}
+        link={recipients.length > 0 ? { href: RECIPIENTS_HREF, label: 'Tout voir' } : undefined}
+      />
       {recipients.length === 0 ? (
         <p className="text-sm text-muted-foreground">Aucun cycle ne se termine dans les 7 prochains jours.</p>
       ) : vertical ? (
         <div className="grid gap-3">
-          {recipients.slice(0, 4).map((s) => (
+          {shown.map((s) => (
             <RecipientCard key={s.client.id} s={s} />
           ))}
+          {more > 0 && (
+            <Link href={RECIPIENTS_HREF} className="btn-soft text-sm">
+              Voir les {plural(more, 'autre')}
+            </Link>
+          )}
         </div>
       ) : (
-        <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 md:grid-cols-3">
-          {recipients.map((s) => (
+        <div className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-2 sm:overflow-visible sm:px-0 md:grid-cols-3">
+          {shown.map((s) => (
             <RecipientCard key={s.client.id} s={s} />
           ))}
+          {more > 0 && (
+            <Link
+              href={RECIPIENTS_HREF}
+              className="tile flex min-h-[170px] w-36 shrink-0 snap-start flex-col items-center justify-center gap-2 p-4 text-center sm:w-auto"
+            >
+              <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <ArrowRight className="h-5 w-5" />
+              </span>
+              <span className="text-sm font-semibold text-foreground">Voir les {plural(more, 'autre')}</span>
+            </Link>
+          )}
         </div>
       )}
     </>
