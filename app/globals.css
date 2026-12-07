@@ -184,7 +184,7 @@
   .beam {
     @apply pointer-events-none absolute bottom-0 left-0 h-[2px] w-2/5 rounded-full;
     background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.95), transparent);
-    box-shadow: 0 0 12px 2px rgb(255 255 255 / 0.55);
+    will-change: transform;
     animation: beam 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
   .beam-top {

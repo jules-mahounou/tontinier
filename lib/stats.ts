@@ -13,6 +13,27 @@ import type { Client, Payment, Payout } from './types';
  */
 
 const alive = <T extends { deleted_at: string | null }>(rows: T[]) => rows.filter((r) => !r.deleted_at);
+
+/**
+ * Versements vivants regroupés par client, calculés une seule fois par liste
+ * (la liste vient de la base locale et ne change de référence qu'à une vraie
+ * modification). Évite de reparcourir tous les versements pour chaque client.
+ */
+const byClientCache = new WeakMap<Payment[], Map<string, Payment[]>>();
+export function paymentsByClient(payments: Payment[]): Map<string, Payment[]> {
+  let m = byClientCache.get(payments);
+  if (!m) {
+    m = new Map();
+    for (const p of payments) {
+      if (p.deleted_at) continue;
+      const list = m.get(p.client_id);
+      if (list) list.push(p);
+      else m.set(p.client_id, [p]);
+    }
+    byClientCache.set(payments, m);
+  }
+  return m;
+}
 const sum = (rows: { amount: number }[]) => rows.reduce((s, r) => s + r.amount, 0);
 
 export interface Totals {
@@ -65,7 +86,7 @@ export interface ClientStatus {
 
 export function clientStatus(client: Client, payments: Payment[], today: string): ClientStatus {
   const cycleEnd = addDays(client.cycle_start, client.cycle_days - 1);
-  const mine = alive(payments).filter((p) => p.client_id === client.id && p.paid_on >= client.cycle_start);
+  const mine = (paymentsByClient(payments).get(client.id) ?? []).filter((p) => p.paid_on >= client.cycle_start);
   const paidInCycle = sum(mine);
   const paidDays = Math.floor(paidInCycle / client.daily_amount);
   const elapsed = diffDays(client.cycle_start, today) + 1;

@@ -128,11 +128,21 @@ export function holdings(payments: Payment[], payouts: Payout[], today: string, 
   const paidOut = outs.reduce((s, p) => s + p.amount, 0);
   const commissions = outs.reduce((s, p) => s + p.commission, 0);
   const from = addDays(today, -(days - 1));
+  // Solde avant la période, puis cumul jour par jour : un seul passage
+  let balance = 0;
+  const delta = new Map<string, number>();
+  for (const p of pays) {
+    if (p.paid_on < from) balance += p.amount;
+    else delta.set(p.paid_on, (delta.get(p.paid_on) ?? 0) + p.amount);
+  }
+  for (const o of outs) {
+    if (o.paid_on < from) balance -= o.amount;
+    else delta.set(o.paid_on, (delta.get(o.paid_on) ?? 0) - o.amount);
+  }
   const series = Array.from({ length: days }, (_, i) => {
     const day = addDays(from, i);
-    const inSum = pays.filter((p) => p.paid_on <= day).reduce((s, p) => s + p.amount, 0);
-    const outSum = outs.filter((p) => p.paid_on <= day).reduce((s, p) => s + p.amount, 0);
-    return { day, amount: inSum - outSum };
+    balance += delta.get(day) ?? 0;
+    return { day, amount: balance };
   });
   return { collected, paidOut, commissions, held: collected - paidOut, series };
 }

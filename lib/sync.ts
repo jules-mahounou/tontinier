@@ -136,7 +136,8 @@ async function pullTable(collectorId: string, table: SyncedTable): Promise<numbe
         if (!row || row.collector_id !== collectorId) continue; // défense en profondeur
         const local = await tableOf(table).get(row.id);
         if (local && local.synced === 0) continue; // modification locale en attente : prioritaire
-        if (local && local.updated_at > row.updated_at) continue;
+        // Déjà à jour (même version) : on n'écrit pas, pour ne pas faire recalculer tout l'écran
+        if (local && local.updated_at >= row.updated_at) continue;
         await tableOf(table).put(row);
         total++;
         if (row.updated_at > latest) latest = row.updated_at;
@@ -148,6 +149,14 @@ async function pullTable(collectorId: string, table: SyncedTable): Promise<numbe
   return total;
 }
 
+function sameRecord(a: object, b: object): boolean {
+  const x = a as Record<string, unknown>;
+  const y = b as Record<string, unknown>;
+  const keys = new Set([...Object.keys(x), ...Object.keys(y)]);
+  for (const k of keys) if ((x[k] ?? null) !== (y[k] ?? null)) return false;
+  return true;
+}
+
 async function pullProfile(collectorId: string) {
   // select('*') : fonctionne avant comme après l'ajout des champs facultatifs
   const { data, error } = await supabase.from('profiles').select('*').eq('id', collectorId).maybeSingle();
@@ -155,7 +164,9 @@ async function pullProfile(collectorId: string) {
   if (!data) return;
   const local = await db.profiles.get(collectorId);
   if (local && local.synced === 0) return;
-  await db.profiles.put({ ...(data as Profile), synced: 1 });
+  const next = { ...(data as Profile), synced: 1 as const };
+  if (local && sameRecord(local, next)) return; // rien de neuf : pas de réécriture
+  await db.profiles.put(next);
 }
 
 export const lastSyncKey = (collectorId: string) => `${collectorId}:lastSyncAt`;

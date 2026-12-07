@@ -195,7 +195,6 @@ export function GlowCard({
   series: number[];
   tone?: 'orange' | 'white';
 }) {
-  const id = useId().replace(/:/g, '');
   const W = 200;
   const H = 90;
   const values = series.length > 1 ? series : [0, ...series];
@@ -218,15 +217,11 @@ export function GlowCard({
         <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-medium text-white/70">{tag}</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full overflow-visible" aria-hidden>
-        <defs>
-          <filter id={`g${id}`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="3" />
-          </filter>
-        </defs>
-        <path d={smooth(pts)} fill="none" stroke={color} strokeOpacity="0.35" strokeWidth="4" filter={`url(#g${id})`} />
+        {/* Halo sans filtre SVG (les flous SVG sont lents sur iPhone) */}
+        <path d={smooth(pts)} fill="none" stroke={color} strokeOpacity="0.14" strokeWidth="7" strokeLinecap="round" />
         <path d={smooth(pts)} pathLength={1} className="chart-draw" fill="none" stroke={color} strokeWidth="1.8" strokeLinecap="round" />
         <g className="chart-pop">
-          <circle cx={peak[0]} cy={peak[1]} r="9" fill={color} opacity="0.25" filter={`url(#g${id})`} />
+          <circle cx={peak[0]} cy={peak[1]} r="9" fill={color} opacity="0.2" />
           <circle cx={peak[0]} cy={peak[1]} r="4" fill={color} />
         </g>
       </svg>
