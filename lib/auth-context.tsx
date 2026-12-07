@@ -45,7 +45,8 @@ interface AuthContextType {
 }
 
 const LAST_USER_KEY = 'tontinier:lastUser';
-const SESSION_TIMEOUT_MS = 4000;
+// Court : l'app est hors ligne d'abord ; la session arrive ensuite en arrière-plan
+const SESSION_TIMEOUT_MS = 1200;
 
 const AuthContext = createContext<AuthContextType>({
   user: null,

@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useState, type FormEvent } from 'react';
+import { Suspense, useMemo, useState, type FormEvent, useDeferredValue } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Archive, HandCoins, Pencil, Phone, Plus, QrCode } from 'lucide-react';
@@ -314,6 +314,7 @@ function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[]
   const { user } = useAuth();
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const search = useDeferredValue(query);
 
   const items = useMemo(
     () =>
@@ -334,9 +335,9 @@ function History({ payments, payouts }: { payments: Payment[]; payouts: Payout[]
   }, [items]);
 
   const filtered = items.filter((it) =>
-    matches(query, formatDayShort(it.day), it.day, it.note, String(it.amount), it.kind === 'out' ? 'remise' : 'versement', it.deleted ? 'annulé' : '')
+    matches(search, formatDayShort(it.day), it.day, it.note, String(it.amount), it.kind === 'out' ? 'remise' : 'versement', it.deleted ? 'annulé' : '')
   );
-  const page = usePaged(filtered, HISTORY_STEP, query);
+  const page = usePaged(filtered, HISTORY_STEP, search);
 
   if (items.length === 0) return <p className="text-sm text-muted-foreground">Aucun versement pour l’instant.</p>;
 

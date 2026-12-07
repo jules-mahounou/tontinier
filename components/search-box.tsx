@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, useDeferredValue } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Search, UserPlus, X } from 'lucide-react';
@@ -140,21 +140,31 @@ function Results({ id, query, onPick }: { id: string; query: string; onPick: () 
   const clients = useClients(user?.id);
   const payments = usePayments(user?.id);
 
-  const results = useMemo(() => {
-    if (!clients || !payments || !today) return [];
+  // Index préparé une fois (liste triée, noms normalisés, payés du jour), pas à chaque lettre
+  const index = useMemo(() => {
+    if (!clients || !payments || !today) return null;
     const paidToday = new Set(payments.filter((p) => !p.deleted_at && p.paid_on === today).map((p) => p.client_id));
-    const q = normalize(query);
-    const digits = query.replace(/\D/g, '');
-    return clients
+    const sorted = clients
       .filter((c) => !c.deleted_at)
-      .filter((c) =>
-        q ? normalize(c.full_name).includes(q) || (digits.length >= 2 && (c.phone ?? '').replace(/\D/g, '').includes(digits)) : !paidToday.has(c.id)
-      )
       .sort((a, b) => a.full_name.localeCompare(b.full_name, 'fr'))
-      .map((c) => ({ s: clientStatus(c, payments, today), paidToday: paidToday.has(c.id) }));
-  }, [clients, payments, today, query]);
+      .map((c) => ({ c, name: normalize(c.full_name), phone: (c.phone ?? '').replace(/\D/g, '') }));
+    return { paidToday, sorted, payments, today };
+  }, [clients, payments, today]);
+  const search = useDeferredValue(query);
+
+  const results = useMemo(() => {
+    if (!index) return [];
+    const q = normalize(search);
+    const digits = search.replace(/\D/g, '');
+    return index.sorted.filter((x) =>
+      q ? x.name.includes(q) || (digits.length >= 2 && x.phone.includes(digits)) : !index.paidToday.has(x.c.id)
+    );
+  }, [index, search]);
   const LIMIT = 8;
-  const shown = results.slice(0, LIMIT);
+  // Statut calculé seulement pour les lignes affichées
+  const shown = index
+    ? results.slice(0, LIMIT).map(({ c }) => ({ s: clientStatus(c, index.payments, index.today), paidToday: index.paidToday.has(c.id) }))
+    : [];
 
   const name = query.trim();
 

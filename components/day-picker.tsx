@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, memo } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { addDays, dayKey, diffDays } from '@/lib/dates';
 import { formatDayShort, formatFCFA, plural } from '@/lib/format';
@@ -44,7 +44,7 @@ function between(a: string, b: string): string[] {
   return Array.from({ length: diffDays(from, to) + 1 }, (_, i) => addDays(from, i));
 }
 
-export function DayPicker({
+export const DayPicker = memo(function DayPicker({
   min,
   max,
   value,
@@ -188,7 +188,7 @@ export function DayPicker({
       {warning && <p className="text-xs font-medium text-destructive">{warning}</p>}
     </div>
   );
-}
+});
 
 function Month({
   month,

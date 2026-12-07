@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useDeferredValue } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAuth } from '@/lib/auth-context';
@@ -40,6 +40,7 @@ export default function HistoriquePage() {
   const [picked, setPicked] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>('tout');
   const [query, setQuery] = useState('');
+  const search = useDeferredValue(query);
   const day = picked ?? today;
 
   // Opérations regroupées par jour (versements annulés exclus)
@@ -63,9 +64,9 @@ export default function HistoriquePage() {
   const ops = byDay.get(day) ?? [];
   const shown = ops
     .filter((o) => (tab === 'tout' ? true : tab === 'versements' ? o.kind === 'versement' : o.kind === 'remise'))
-    .filter((o) => matches(query, o.name, o.note, String(o.amount)));
+    .filter((o) => matches(search, o.name, o.note, String(o.amount)));
   // Hook appelé avant tout retour anticipé (règle des hooks)
-  const page = usePaged(shown, 25, `${day}|${tab}|${query}`);
+  const page = usePaged(shown, 25, `${day}|${tab}|${search}`);
 
   if (!today || !clients) return <HistorySkeleton />;
   const received = ops.filter((o) => o.kind === 'versement').reduce((s, o) => s + o.amount, 0);

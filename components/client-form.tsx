@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Field, Notice, SubmitButton } from '@/components/auth-ui';
 import { DayPicker } from '@/components/day-picker';
 import { DialogFooter } from '@/components/ui/dialog';
@@ -88,6 +88,13 @@ export function ClientForm({
     setBusy(false);
     if (err) setError(err);
   };
+
+  // Le calendrier ne se redessine pas à chaque lettre tapée dans les autres champs
+  const pickedDays = useMemo(
+    () => v.paid_days.filter((d) => d >= v.cycle_start && d <= pickerMax),
+    [v.paid_days, v.cycle_start, pickerMax]
+  );
+  const setPaidDays = useCallback((paid_days: string[]) => setV((s) => ({ ...s, paid_days })), []);
 
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
@@ -204,8 +211,8 @@ export function ClientForm({
               key={`${v.cycle_start}:${days}`}
               min={v.cycle_start}
               max={pickerMax}
-              value={v.paid_days.filter((d) => d >= v.cycle_start && d <= pickerMax)}
-              onChange={(paid_days) => setV((s) => ({ ...s, paid_days }))}
+              value={pickedDays}
+              onChange={setPaidDays}
               dailyAmount={daily > 0 ? daily : 0}
               maxCount={days}
             />

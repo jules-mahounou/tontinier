@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useDeferredValue, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Plus } from 'lucide-react';
@@ -46,6 +46,8 @@ function Clients() {
     return FILTERS.find((x) => x.id === f)?.id ?? 'tous';
   });
   const [query, setQuery] = useState(() => (params.get('q') ?? '').slice(0, 80));
+  // La saisie s'affiche tout de suite, la liste suit dès que possible
+  const search = useDeferredValue(query);
 
   const rows = useMemo(() => {
     if (!clients || !payments || !today) return null;
@@ -70,7 +72,7 @@ function Clients() {
   const visible = useMemo(
     () =>
       (rows ?? []).filter(({ s, paidToday }) => {
-        if (!matches(query, s.client.full_name, s.client.phone, s.client.note)) return false;
+        if (!matches(search, s.client.full_name, s.client.phone, s.client.note)) return false;
         if (filter === 'a_payer') return !paidToday;
         if (filter === 'retard') return s.state === 'en_retard';
         if (filter === 'remise') return s.state === 'a_remettre';
@@ -79,9 +81,9 @@ function Clients() {
       })
       // Récipiendaires : du plus urgent au moins urgent, comme sur l'accueil
       .sort((a, b) => (filter === 'bientot' ? a.s.daysToEnd - b.s.daysToEnd : 0)),
-    [rows, filter, query]
+    [rows, filter, search]
   );
-  const page = usePaged(visible, 25, `${filter}|${query}`);
+  const page = usePaged(visible, 25, `${filter}|${search}`);
 
   if (!rows) return <ListSkeleton />;
 

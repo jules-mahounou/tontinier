@@ -2,7 +2,10 @@
  *
  * Rend l'app utilisable sans internet une fois installée :
  * - à l'installation, met en cache les pages de l'app et leurs fichiers JS/CSS ;
- * - pages : réseau d'abord (3 s max), sinon la version en cache ;
+ * - pages de l'app : version en cache tout de suite, mise à jour en arrière-plan
+ *   (sur un réseau lent, l'app s'ouvre sans attendre) ; autres pages : réseau d'abord ;
+ * - données de navigation Next (_rsc) des pages statiques : idem, pour changer
+ *   d'onglet sans attendre le réseau ;
  * - fichiers /_next/static (noms versionnés, immuables) : cache d'abord ;
  * - images/icônes : cache, rafraîchi en arrière-plan.
  *
@@ -97,6 +100,14 @@ async function handleNavigation(request) {
     if (cacheable(res) && APP_ROUTES.includes(key)) await cache.put(key, res.clone());
     return res;
   });
+  // Page de l'app déjà en cache (même version que ses fichiers JS) : affichage immédiat
+  if (APP_ROUTES.includes(key)) {
+    const cached = await cache.match(key);
+    if (cached) {
+      network.catch(() => undefined);
+      return cached;
+    }
+  }
   try {
     return await withTimeout(network, NAV_TIMEOUT_MS);
   } catch (_) {
@@ -111,6 +122,25 @@ async function handleNavigation(request) {
       return (await cache.match('/offline.html')) || Response.error();
     }
   }
+}
+
+/**
+ * Données RSC : clé = URL exacte (le paramètre _rsc résume déjà les en-têtes de
+ * navigation, d'où ignoreVary). Réponse en cache tout de suite, réseau en fond.
+ */
+async function rscPayload(request) {
+  const cache = await caches.open(CACHE);
+  const cached = await cache.match(request, { ignoreVary: true });
+  const network = fetch(request).then((res) => {
+    const type = res.headers.get('content-type') || '';
+    if (cacheable(res) && type.includes('text/x-component')) cache.put(request, res.clone());
+    return res;
+  });
+  if (cached) {
+    network.catch(() => undefined);
+    return cached;
+  }
+  return network;
 }
 
 async function cacheFirst(request) {
@@ -140,8 +170,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // Supabase et tout autre domaine : jamais en cache
   if (url.pathname.startsWith('/api/')) return;
-  // Données RSC de navigation Next : réseau uniquement
-  if (request.headers.get('RSC') === '1' || url.searchParams.has('_rsc')) return;
+  // Données RSC de navigation Next : en cache pour les pages de l'app (statiques,
+  // sans données personnelles : celles-ci vivent dans IndexedDB), sinon réseau
+  if (request.headers.get('RSC') === '1' || url.searchParams.has('_rsc')) {
+    const key = url.pathname.replace(/\/$/, '') || '/';
+    if (url.searchParams.has('_rsc') && APP_ROUTES.includes(key)) event.respondWith(rscPayload(request));
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(handleNavigation(request));
